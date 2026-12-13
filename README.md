@@ -1,4 +1,4 @@
-# akane-injector
+# KInjector
 
 A kernel-assisted, tracelessly-resumable shared-library injector for Android.
 Loads any `.so` into a target process without `ptrace`, `dlopen` from inside,
