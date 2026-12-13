@@ -77,6 +77,22 @@ adb shell su -c "rmmod kinjector"                         # unload (optional)
 Other Make targets: `make module`, `make injector`, `make clean`. Override the
 ABI or kernel list per-invocation: `make ABI=armeabi-v7a`, `make KERNELS=android12-5.10`.
 
+### CLI arguments
+
+`scripts/run.sh` passes its arguments to the on-device `kinjector` binary.
+The binary also prints its current argument reference with `--help`. Paths
+given to `--so` refer to files on the Android device, not the host computer.
+
+| Argument | Description |
+|----------|-------------|
+| `-p PID`, `--pid PID` | Required target process ID. |
+| `-s PATH`, `--so PATH` | Required path to a `.so` on the device. |
+| `-v`, `--verbose` | More logging; repeat for debug output (`-vv`). |
+| `-h`, `--help` | Print the CLI reference and exit. |
+| `--hide-from-memory` | Change how the payload's memory is exposed to other processes. |
+| `--hide-from-maps` | Deprecated alias for `--hide-from-memory`. |
+| `--register-to-solist` | Register the payload in bionic's solist before its initializers run. |
+
 ## Module auto-load (multi-kernel)
 
 The build matrix produces one `kinjector.ko` per supported GKI kernel target;
