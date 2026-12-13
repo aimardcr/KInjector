@@ -13,7 +13,7 @@ or visible artifacts in `/proc/<pid>/maps`.
   `process_vm_readv/writev` + `mincore`),
   hide (paths / modules / ports), and task_work (queue a `task_work_add` to
   redirect a target thread).
-- **`injector/controller/`**: `kinjector-injector`, the host-side CLI. Drives the
+- **`injector/controller/`**: `kinjector`, the host-side CLI. Drives the
   kernel module to map the runtime + payload into the target, patches the
   payload's GOT, and hijacks a thread via task_work to enter the bootstrap.
 - **`injector/runtime/`**: `libkinjector-runtime.so`, loaded into the target
@@ -80,7 +80,7 @@ ABI or kernel list per-invocation: `make ABI=armeabi-v7a`, `make KERNELS=android
 ## Module auto-load (multi-kernel)
 
 The build matrix produces one `kinjector.ko` per supported GKI kernel target;
-every successful build is `.incbin`'d into the same `kinjector-injector`
+every successful build is `.incbin`'d into the same `kinjector`
 binary. On each invocation the injector checks for `/dev/kinjector`, and on
 absence it:
 
@@ -136,7 +136,7 @@ out/
 └── injector/
     ├── blobs/                             (generated .S + table.c for embedding)
     └── libs/arm64-v8a/
-        ├── kinjector-injector
+        ├── kinjector
         └── libkinjector-runtime.so
 ```
 

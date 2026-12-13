@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build kinjector-injector + libkinjector-runtime.so. First embeds each built
+# Build kinjector + libkinjector-runtime.so. First embeds each built
 # out/module/*/kinjector.ko as a .incbin'd .S blob plus a module_blobs_table.c,
 # then runs ndk-build.
 set -e
@@ -135,4 +135,4 @@ done
 	BLOBS_DIR="$BLOBS_DIR"                         \
 	APP_ABI="$ABI"
 
-echo "built $OUT/injector/libs/$ABI/{kinjector-injector,libkinjector-runtime.so}"
+echo "built $OUT/injector/libs/$ABI/{kinjector,libkinjector-runtime.so}"

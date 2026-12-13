@@ -17,7 +17,7 @@ endif
 -include $(BLOBS_DIR)/sources.mk
 
 include $(CLEAR_VARS)
-LOCAL_MODULE     := kinjector-injector
+LOCAL_MODULE     := kinjector
 LOCAL_SRC_FILES  := \
 	main.c                                    \
 	args.c                                    \

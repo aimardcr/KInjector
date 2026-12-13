@@ -11,7 +11,7 @@
 void kinjector_args_usage(void)
 {
 	fprintf(stderr,
-		"usage: kinjector-injector --pid PID --so PATH [options]\n"
+		"usage: kinjector --pid PID --so PATH [options]\n"
 		"\n"
 		"  -p, --pid PID                target process id (required)\n"
 		"  -s, --so PATH                path to the .so on the device (required)\n"
@@ -64,7 +64,7 @@ int kinjector_args_parse(int argc, char **argv, struct kinjector_args *out)
 		case 'h': kinjector_args_usage(); return 1;
 		case OPT_HIDE_FROM_MEMORY:   out->hide_from_memory   = 1; break;
 		case OPT_HIDE_FROM_MAPS:
-			fprintf(stderr, "kinjector-injector: --hide-from-maps is deprecated; use --hide-from-memory\n");
+			fprintf(stderr, "kinjector: --hide-from-maps is deprecated; use --hide-from-memory\n");
 			out->hide_from_memory = 1;
 			break;
 		case OPT_REGISTER_TO_SOLIST: out->register_to_solist = 1; break;

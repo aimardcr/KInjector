@@ -6,7 +6,7 @@ PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$PROJECT_ROOT/out}"
 ABI="${2:-arm64-v8a}"
 
-INJ="$OUT/injector/libs/$ABI/kinjector-injector"
+INJ="$OUT/injector/libs/$ABI/kinjector"
 RT="$OUT/injector/libs/$ABI/libkinjector-runtime.so"
 
 # The .ko is .incbin'd into the injector binary and loaded via memfd +
@@ -21,6 +21,6 @@ done
 
 adb push "$INJ" /data/local/tmp/ > /dev/null
 adb push "$RT"  /data/local/tmp/ > /dev/null
-adb shell chmod 755 /data/local/tmp/kinjector-injector > /dev/null
+adb shell chmod 755 /data/local/tmp/kinjector > /dev/null
 
-echo "deployed to /data/local/tmp/{kinjector-injector, libkinjector-runtime.so}"
+echo "deployed to /data/local/tmp/{kinjector, libkinjector-runtime.so}"

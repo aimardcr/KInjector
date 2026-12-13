@@ -1,7 +1,7 @@
 /*
- * kinjector-injector -- traceless external dynamic linker for Android.
+ * kinjector -- traceless external dynamic linker for Android.
  *
- *   kinjector-injector --pid PID --so PATH [-v]
+ *   kinjector --pid PID --so PATH [-v]
  *
  * Loads any .so into a target via /dev/kinjector: relocations resolve against the
  * target's own libc/libm/libdl, .init_array fires inside the target, and the
