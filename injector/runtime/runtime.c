@@ -1,5 +1,5 @@
 /*
- * akane runtime library: dl* hook implementations + a payload registry the
+ * KInjector runtime library: dl* hook implementations + a payload registry the
  * controller fills via mem_write before the payload's init_array runs.
  *
  * The controller patches the payload's GOT to route dl* imports here, so
@@ -72,7 +72,7 @@ char *akane_rt_dlerror(void);
 
 /*
  * Self-contained dlsym for RTLD_DEFAULT. Bionic resolves RTLD_DEFAULT via the
- * caller's soinfo (__builtin_return_address); an akane payload isn't in solist,
+ * caller's soinfo (__builtin_return_address); a KInjector payload isn't in solist,
  * so that always fails. Instead we walk solist via dl_iterate_phdr and parse
  * each module's dynsym/strtab/hash ourselves.
  */
@@ -298,7 +298,7 @@ void *akane_rt_dlsym(void *handle, const char *symbol)
 	if (!strcmp(symbol, "dlerror"))
 		return (void *)akane_rt_dlerror;
 
-	/* RTLD_DEFAULT/RTLD_NEXT need caller soinfo, which akane payloads lack;
+	/* RTLD_DEFAULT/RTLD_NEXT need caller soinfo, which KInjector payloads lack;
 	 * resolve ourselves and fall through to libc only on a miss. */
 	if (handle == RTLD_DEFAULT || handle == RTLD_NEXT) {
 		void *r = rt_dlsym_default(symbol);

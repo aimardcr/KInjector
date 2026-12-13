@@ -5,7 +5,7 @@
  */
 
 /*
- * akane fork: routes CSOLoader's diagnostic macros to stderr instead of
+ * KInjector fork: routes CSOLoader's diagnostic macros to stderr instead of
  * logcat, gated by a runtime verbosity level the injector sets. The
  * default level is 0 (errors + warnings only) so the controller's
  * console output stays clean. -v sets level 1 (info), -vv sets 2 (debug).

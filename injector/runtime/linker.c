@@ -1,5 +1,5 @@
 /*
- * akane_runtime: bionic linker introspection. akane_linker_discover() locates
+ * KInjector runtime: bionic linker introspection. akane_linker_discover() locates
  * the linker via /proc/self/maps, parses its .symtab/.dynsym for the internal
  * solist/somain/sonext/g_dl_mutex symbols, then recovers the soinfo field
  * offsets heuristically by matching known values. akane_linker_register_payload()

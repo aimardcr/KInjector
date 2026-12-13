@@ -1,5 +1,5 @@
 /*
- * akane bootstrap stub. Lives in the controller binary; mem_written into a
+ * KInjector bootstrap stub. Lives in the controller binary; mem_written into a
  * target-side boot region so any .so injects unmodified. Position-independent:
  * no GOT/PLT/globals; everything reached through the saved_state ptr in x0.
  *

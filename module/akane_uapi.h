@@ -1,4 +1,4 @@
-/* akane ioctl ABI, shared between the module and the userspace injector.
+/* KInjector ioctl ABI, shared between the module and the userspace injector.
  * pid == 0 means the caller everywhere. */
 #ifndef _AKANE_UAPI_H
 #define _AKANE_UAPI_H

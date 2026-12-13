@@ -1,4 +1,4 @@
-/* akane_runtime: bionic linker introspection (see linker.c). */
+/* KInjector runtime: bionic linker introspection (see linker.c). */
 #ifndef AKANE_RUNTIME_LINKER_H
 #define AKANE_RUNTIME_LINKER_H
 
