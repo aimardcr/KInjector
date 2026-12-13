@@ -3,7 +3,7 @@
  * VMAs without touching page-table protection, so the target keeps running.
  * A kretprobe on show_map_vma clears vm_flags in the pre-handler and restores
  * them in the return-handler. Targets: VMAs flagged HIDE_FROM_MEMORY in the
- * per-VMA registry, and (per-mm AKANE_PROC_HIDE_RWX_ANON) anon W+X mappings.
+ * per-VMA registry, and (per-mm KINJECTOR_PROC_HIDE_RWX_ANON) anon W+X mappings.
  */
 #include <linux/module.h>
 #include <linux/kernel.h>
@@ -18,30 +18,30 @@
 #include <linux/uaccess.h>
 #include <linux/version.h>
 
-#include "akane.h"
+#include "kinjector.h"
 
 /* vm_flags became const in GKI 6.1+; mutation goes through vm_flags_*(). */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
-#define akane_vm_flags_clear(vma, flags) vm_flags_clear((vma), (flags))
-#define akane_vm_flags_reset(vma, flags) vm_flags_reset((vma), (flags))
+#define kinjector_vm_flags_clear(vma, flags) vm_flags_clear((vma), (flags))
+#define kinjector_vm_flags_reset(vma, flags) vm_flags_reset((vma), (flags))
 #else
-#define akane_vm_flags_clear(vma, flags) ((vma)->vm_flags &= ~(flags))
-#define akane_vm_flags_reset(vma, flags) ((vma)->vm_flags = (flags))
+#define kinjector_vm_flags_clear(vma, flags) ((vma)->vm_flags &= ~(flags))
+#define kinjector_vm_flags_reset(vma, flags) ((vma)->vm_flags = (flags))
 #endif
 
 /* Per-VMA mask registry. */
-struct akane_mask_entry {
+struct kinjector_mask_entry {
 	struct list_head link;
 	void		*spec;		/* == &handle->spec; registry key */
-	u32		flags;		/* AKANE_MAPS_* bitmap */
+	u32		flags;		/* KINJECTOR_MAPS_* bitmap */
 };
 
 static LIST_HEAD(mask_list);
 static DEFINE_SPINLOCK(mask_lock);
 
-void akane_mask_register(void *spec, u32 flags)
+void kinjector_mask_register(void *spec, u32 flags)
 {
-	struct akane_mask_entry *e = kmalloc(sizeof(*e), GFP_KERNEL);
+	struct kinjector_mask_entry *e = kmalloc(sizeof(*e), GFP_KERNEL);
 
 	if (!e)
 		return;
@@ -52,9 +52,9 @@ void akane_mask_register(void *spec, u32 flags)
 	spin_unlock(&mask_lock);
 }
 
-void akane_mask_unregister(void *spec)
+void kinjector_mask_unregister(void *spec)
 {
-	struct akane_mask_entry *e, *tmp;
+	struct kinjector_mask_entry *e, *tmp;
 
 	spin_lock(&mask_lock);
 	list_for_each_entry_safe(e, tmp, &mask_list, link) {
@@ -70,7 +70,7 @@ void akane_mask_unregister(void *spec)
 
 static void mask_set_flags(void *spec, u32 flags)
 {
-	struct akane_mask_entry *e;
+	struct kinjector_mask_entry *e;
 
 	spin_lock(&mask_lock);
 	list_for_each_entry(e, &mask_list, link) {
@@ -84,7 +84,7 @@ static void mask_set_flags(void *spec, u32 flags)
 
 static u32 mask_lookup_flags(void *spec)
 {
-	struct akane_mask_entry *e;
+	struct kinjector_mask_entry *e;
 	u32 flags = 0;
 
 	spin_lock(&mask_lock);
@@ -98,33 +98,33 @@ static u32 mask_lookup_flags(void *spec)
 	return flags;
 }
 
-bool akane_mask_vma_hidden_from_memory(struct vm_area_struct *vma)
+bool kinjector_mask_vma_hidden_from_memory(struct vm_area_struct *vma)
 {
 	if (!vma)
 		return false;
 	return (mask_lookup_flags(vma->vm_private_data) &
-		AKANE_MAPS_HIDE_FROM_MEMORY) != 0;
+		KINJECTOR_MAPS_HIDE_FROM_MEMORY) != 0;
 }
 
-bool akane_mask_addr_hidden_from_memory(struct mm_struct *mm,
+bool kinjector_mask_addr_hidden_from_memory(struct mm_struct *mm,
 					unsigned long addr)
 {
 	struct am_handle *h;
 
 	if (!mm)
 		return false;
-	h = akane_memory_find_handle(mm, addr);
+	h = kinjector_memory_find_handle(mm, addr);
 	if (!h)
 		return false;
-	return (mask_lookup_flags(akane_memory_handle_spec(h)) &
-		AKANE_MAPS_HIDE_FROM_MEMORY) != 0;
+	return (mask_lookup_flags(kinjector_memory_handle_spec(h)) &
+		KINJECTOR_MAPS_HIDE_FROM_MEMORY) != 0;
 }
 
 /*
  * Per-mm process flags. The mm is stored raw (no mmgrab); a stale entry from
  * a dead mm is harmless since lookup compares pointers. Module exit reclaims it.
  */
-struct akane_proc_entry {
+struct kinjector_proc_entry {
 	struct list_head  link;
 	struct mm_struct *mm;
 	u32		  flags;
@@ -135,7 +135,7 @@ static DEFINE_SPINLOCK(proc_lock);
 
 static u32 proc_lookup_flags(struct mm_struct *mm)
 {
-	struct akane_proc_entry *e;
+	struct kinjector_proc_entry *e;
 	u32 flags = 0;
 
 	if (!mm)
@@ -153,7 +153,7 @@ static u32 proc_lookup_flags(struct mm_struct *mm)
 
 static void proc_set_flags(struct mm_struct *mm, u32 flags)
 {
-	struct akane_proc_entry *e, *fresh;
+	struct kinjector_proc_entry *e, *fresh;
 	bool found = false;
 
 	if (!mm)
@@ -202,22 +202,22 @@ static int show_map_pre(struct kretprobe_instance *ri, struct pt_regs *regs)
 		return 0;
 
 	/* Path 1: VMA tracked in our per-VMA registry. */
-	if (mask_lookup_flags(vma->vm_private_data) & AKANE_MAPS_HIDE_FROM_MEMORY) {
+	if (mask_lookup_flags(vma->vm_private_data) & KINJECTOR_MAPS_HIDE_FROM_MEMORY) {
 		md->vma		= vma;
 		md->saved_flags = vma->vm_flags;
-		akane_vm_flags_clear(vma, VM_READ | VM_WRITE | VM_EXEC);
+		kinjector_vm_flags_clear(vma, VM_READ | VM_WRITE | VM_EXEC);
 		md->modified	= true;
 		return 0;
 	}
 
-	/* Path 2: per-mm AKANE_PROC_HIDE_RWX_ANON on an anon W+X VMA. */
+	/* Path 2: per-mm KINJECTOR_PROC_HIDE_RWX_ANON on an anon W+X VMA. */
 	proc_flags = proc_lookup_flags(vma->vm_mm);
-	if ((proc_flags & AKANE_PROC_HIDE_RWX_ANON) &&
+	if ((proc_flags & KINJECTOR_PROC_HIDE_RWX_ANON) &&
 	    !vma->vm_file &&
 	    (vma->vm_flags & (VM_WRITE | VM_EXEC)) == (VM_WRITE | VM_EXEC)) {
 		md->vma		= vma;
 		md->saved_flags = vma->vm_flags;
-		akane_vm_flags_clear(vma, VM_READ | VM_WRITE | VM_EXEC);
+		kinjector_vm_flags_clear(vma, VM_READ | VM_WRITE | VM_EXEC);
 		md->modified	= true;
 	}
 	return 0;
@@ -228,7 +228,7 @@ static int show_map_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 	struct mask_data *md = (struct mask_data *)ri->data;
 
 	if (md->modified && md->vma)
-		akane_vm_flags_reset(md->vma, md->saved_flags);
+		kinjector_vm_flags_reset(md->vma, md->saved_flags);
 	return 0;
 }
 
@@ -239,9 +239,9 @@ static struct kretprobe show_map_kp = {
 	.maxactive     = 0,
 };
 
-long akane_maps_set_attrs_handle(unsigned long arg)
+long kinjector_maps_set_attrs_handle(unsigned long arg)
 {
-	struct akane_maps_set_attrs req;
+	struct kinjector_maps_set_attrs req;
 	struct mm_struct *target_mm;
 	struct am_handle *h;
 	int rc;
@@ -251,16 +251,16 @@ long akane_maps_set_attrs_handle(unsigned long arg)
 	if (req.name_addr && (req.name_len == 0 || req.name_len > 4095))
 		return -EINVAL;
 
-	target_mm = akane_get_target_mm(req.pid);
+	target_mm = kinjector_get_target_mm(req.pid);
 	if (!target_mm)
 		return -ESRCH;
 
-	h = akane_memory_find_handle(target_mm, (unsigned long)req.addr);
+	h = kinjector_memory_find_handle(target_mm, (unsigned long)req.addr);
 	mmput(target_mm);
 	if (!h)
 		return -ENOENT;
 
-	rc = akane_memory_handle_set_name(h,
+	rc = kinjector_memory_handle_set_name(h,
 			req.name_addr ?
 				(const char __user *)(uintptr_t)req.name_addr :
 				NULL,
@@ -268,34 +268,34 @@ long akane_maps_set_attrs_handle(unsigned long arg)
 	if (rc)
 		return rc;
 
-	mask_set_flags(akane_memory_handle_spec(h), req.flags);
+	mask_set_flags(kinjector_memory_handle_spec(h), req.flags);
 
-	pr_info("akane: maps_set_attrs pid=%d addr=0x%llx flags=0x%x\n",
+	pr_info("kinjector: maps_set_attrs pid=%d addr=0x%llx flags=0x%x\n",
 		req.pid, (unsigned long long)req.addr, req.flags);
 	return 0;
 }
 
-long akane_maps_set_process_flags_handle(unsigned long arg)
+long kinjector_maps_set_process_flags_handle(unsigned long arg)
 {
-	struct akane_maps_set_process_flags req;
+	struct kinjector_maps_set_process_flags req;
 	struct mm_struct *mm;
 
 	if (copy_from_user(&req, (void __user *)arg, sizeof(req)))
 		return -EFAULT;
 
-	mm = akane_get_target_mm(req.pid);
+	mm = kinjector_get_target_mm(req.pid);
 	if (!mm)
 		return -ESRCH;
 
 	proc_set_flags(mm, req.flags);
 	mmput(mm);
 
-	pr_info("akane: maps_set_process_flags pid=%d flags=0x%x\n",
+	pr_info("kinjector: maps_set_process_flags pid=%d flags=0x%x\n",
 		req.pid, req.flags);
 	return 0;
 }
 
-int akane_maps_init(void)
+int kinjector_maps_init(void)
 {
 	int ret;
 
@@ -307,17 +307,17 @@ int akane_maps_init(void)
 		ret = register_kretprobe(&show_map_kp);
 	}
 	if (ret) {
-		pr_err("akane: maps: register_kretprobe failed: %d\n", ret);
+		pr_err("kinjector: maps: register_kretprobe failed: %d\n", ret);
 		return ret;
 	}
-	pr_info("akane: maps: kretprobe on %s\n", show_map_kp.kp.symbol_name);
+	pr_info("kinjector: maps: kretprobe on %s\n", show_map_kp.kp.symbol_name);
 	return 0;
 }
 
-void akane_maps_exit(void)
+void kinjector_maps_exit(void)
 {
-	struct akane_mask_entry *e, *etmp;
-	struct akane_proc_entry *p, *ptmp;
+	struct kinjector_mask_entry *e, *etmp;
+	struct kinjector_proc_entry *p, *ptmp;
 
 	unregister_kretprobe(&show_map_kp);
 

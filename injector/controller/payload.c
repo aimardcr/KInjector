@@ -153,8 +153,8 @@ static uint64_t find_jumpslot_target_va(struct csoloader_elf *img, const char *n
 	return 0;
 }
 
-int akane_payload_load(struct akane_backend *backend, const char *so_path,
-                       struct akane_payload_info *out)
+int kinjector_payload_load(struct kinjector_backend *backend, const char *so_path,
+                       struct kinjector_payload_info *out)
 {
 	struct csoloader lib = {0};
 	lib.mem_ops = &backend->ops;

@@ -21,10 +21,10 @@
 #include "linker.h"
 
 /* Registry capacity: one entry per concurrent injection. */
-#define AKANE_RT_MAX_PAYLOADS  16
-#define AKANE_RT_NAME_LEN      256
+#define KINJECTOR_RT_MAX_PAYLOADS  16
+#define KINJECTOR_RT_NAME_LEN      256
 
-struct akane_rt_payload {
+struct kinjector_rt_payload {
 	void              *base;
 	uint64_t           size;
 	const ElfW(Phdr)  *phdr;
@@ -35,40 +35,40 @@ struct akane_rt_payload {
 
 /* Controller's API surface, resolved via dynsym and written via mem_write. */
 __attribute__((visibility("default")))
-struct akane_rt_payload g_akane_rt_payloads[AKANE_RT_MAX_PAYLOADS];
+struct kinjector_rt_payload g_kinjector_rt_payloads[KINJECTOR_RT_MAX_PAYLOADS];
 
 __attribute__((visibility("default")))
-char g_akane_rt_names[AKANE_RT_MAX_PAYLOADS][AKANE_RT_NAME_LEN];
+char g_kinjector_rt_names[KINJECTOR_RT_MAX_PAYLOADS][KINJECTOR_RT_NAME_LEN];
 
 __attribute__((visibility("default")))
-int32_t g_akane_rt_payload_count;
+int32_t g_kinjector_rt_payload_count;
 
 /* Per-hook call counters; the controller reads these as a diagnostic. */
-#define AKANE_RT_CC_DL_ITERATE_PHDR 0
-#define AKANE_RT_CC_DLADDR          1
-#define AKANE_RT_CC_DLOPEN          2
-#define AKANE_RT_CC_DLSYM           3
-#define AKANE_RT_CC_DLCLOSE         4
-#define AKANE_RT_CC_DLERROR         5
-#define AKANE_RT_CC_COUNT           6
+#define KINJECTOR_RT_CC_DL_ITERATE_PHDR 0
+#define KINJECTOR_RT_CC_DLADDR          1
+#define KINJECTOR_RT_CC_DLOPEN          2
+#define KINJECTOR_RT_CC_DLSYM           3
+#define KINJECTOR_RT_CC_DLCLOSE         4
+#define KINJECTOR_RT_CC_DLERROR         5
+#define KINJECTOR_RT_CC_COUNT           6
 
 __attribute__((visibility("default")))
-volatile uint64_t g_akane_rt_call_counts[AKANE_RT_CC_COUNT];
+volatile uint64_t g_kinjector_rt_call_counts[KINJECTOR_RT_CC_COUNT];
 
-/* Forward decls so akane_rt_dlsym can return these by name. */
+/* Forward decls so kinjector_rt_dlsym can return these by name. */
 __attribute__((visibility("default")))
-int akane_rt_dl_iterate_phdr(int (*cb)(struct dl_phdr_info *, size_t, void *),
+int kinjector_rt_dl_iterate_phdr(int (*cb)(struct dl_phdr_info *, size_t, void *),
 			     void *data);
 __attribute__((visibility("default")))
-int akane_rt_dladdr(const void *addr, Dl_info *info);
+int kinjector_rt_dladdr(const void *addr, Dl_info *info);
 __attribute__((visibility("default")))
-void *akane_rt_dlopen(const char *filename, int flags);
+void *kinjector_rt_dlopen(const char *filename, int flags);
 __attribute__((visibility("default")))
-void *akane_rt_dlsym(void *handle, const char *symbol);
+void *kinjector_rt_dlsym(void *handle, const char *symbol);
 __attribute__((visibility("default")))
-int akane_rt_dlclose(void *handle);
+int kinjector_rt_dlclose(void *handle);
 __attribute__((visibility("default")))
-char *akane_rt_dlerror(void);
+char *kinjector_rt_dlerror(void);
 
 /*
  * Self-contained dlsym for RTLD_DEFAULT. Bionic resolves RTLD_DEFAULT via the
@@ -214,23 +214,23 @@ static void *rt_dlsym_default(const char *symbol)
 
 /* dl_iterate_phdr hook: emit each registered payload, then forward to libc. */
 __attribute__((visibility("default")))
-int akane_rt_dl_iterate_phdr(int (*cb)(struct dl_phdr_info *, size_t, void *),
+int kinjector_rt_dl_iterate_phdr(int (*cb)(struct dl_phdr_info *, size_t, void *),
 			     void *data)
 {
-	g_akane_rt_call_counts[AKANE_RT_CC_DL_ITERATE_PHDR]++;
-	int n = g_akane_rt_payload_count;
-	if (n > AKANE_RT_MAX_PAYLOADS)
-		n = AKANE_RT_MAX_PAYLOADS;
+	g_kinjector_rt_call_counts[KINJECTOR_RT_CC_DL_ITERATE_PHDR]++;
+	int n = g_kinjector_rt_payload_count;
+	if (n > KINJECTOR_RT_MAX_PAYLOADS)
+		n = KINJECTOR_RT_MAX_PAYLOADS;
 
 	for (int i = 0; i < n; i++) {
-		struct akane_rt_payload *p = &g_akane_rt_payloads[i];
+		struct kinjector_rt_payload *p = &g_kinjector_rt_payloads[i];
 		if (!p->base)
 			continue;
 
 		struct dl_phdr_info info;
 		__builtin_memset(&info, 0, sizeof(info));
 		info.dlpi_addr  = (ElfW(Addr))p->base;
-		info.dlpi_name  = g_akane_rt_names[i];
+		info.dlpi_name  = g_kinjector_rt_names[i];
 		info.dlpi_phdr  = p->phdr;
 		info.dlpi_phnum = p->phnum;
 
@@ -242,23 +242,23 @@ int akane_rt_dl_iterate_phdr(int (*cb)(struct dl_phdr_info *, size_t, void *),
 }
 
 __attribute__((visibility("default")))
-int akane_rt_dladdr(const void *addr, Dl_info *info)
+int kinjector_rt_dladdr(const void *addr, Dl_info *info)
 {
-	g_akane_rt_call_counts[AKANE_RT_CC_DLADDR]++;
+	g_kinjector_rt_call_counts[KINJECTOR_RT_CC_DLADDR]++;
 	uintptr_t a = (uintptr_t)addr;
-	int n = g_akane_rt_payload_count;
-	if (n > AKANE_RT_MAX_PAYLOADS)
-		n = AKANE_RT_MAX_PAYLOADS;
+	int n = g_kinjector_rt_payload_count;
+	if (n > KINJECTOR_RT_MAX_PAYLOADS)
+		n = KINJECTOR_RT_MAX_PAYLOADS;
 
 	for (int i = 0; i < n; i++) {
-		struct akane_rt_payload *p = &g_akane_rt_payloads[i];
+		struct kinjector_rt_payload *p = &g_kinjector_rt_payloads[i];
 		if (!p->base || !p->size)
 			continue;
 		uintptr_t lo = (uintptr_t)p->base;
 		if (a < lo || a >= lo + p->size)
 			continue;
 		if (info) {
-			info->dli_fname = g_akane_rt_names[i];
+			info->dli_fname = g_kinjector_rt_names[i];
 			info->dli_fbase = p->base;
 			info->dli_sname = NULL;
 			info->dli_saddr = NULL;
@@ -269,16 +269,16 @@ int akane_rt_dladdr(const void *addr, Dl_info *info)
 }
 
 __attribute__((visibility("default")))
-void *akane_rt_dlopen(const char *filename, int flags)
+void *kinjector_rt_dlopen(const char *filename, int flags)
 {
-	g_akane_rt_call_counts[AKANE_RT_CC_DLOPEN]++;
+	g_kinjector_rt_call_counts[KINJECTOR_RT_CC_DLOPEN]++;
 	return dlopen(filename, flags);
 }
 
 __attribute__((visibility("default")))
-void *akane_rt_dlsym(void *handle, const char *symbol)
+void *kinjector_rt_dlsym(void *handle, const char *symbol)
 {
-	g_akane_rt_call_counts[AKANE_RT_CC_DLSYM]++;
+	g_kinjector_rt_call_counts[KINJECTOR_RT_CC_DLSYM]++;
 
 	if (!symbol)
 		return dlsym(handle, symbol);
@@ -286,17 +286,17 @@ void *akane_rt_dlsym(void *handle, const char *symbol)
 	/* Known dl* names resolve to our hooks, so callers that cache the
 	 * pointer (Gum-style) keep routing through us. */
 	if (!strcmp(symbol, "dl_iterate_phdr"))
-		return (void *)akane_rt_dl_iterate_phdr;
+		return (void *)kinjector_rt_dl_iterate_phdr;
 	if (!strcmp(symbol, "dladdr"))
-		return (void *)akane_rt_dladdr;
+		return (void *)kinjector_rt_dladdr;
 	if (!strcmp(symbol, "dlopen"))
-		return (void *)akane_rt_dlopen;
+		return (void *)kinjector_rt_dlopen;
 	if (!strcmp(symbol, "dlsym"))
-		return (void *)akane_rt_dlsym;
+		return (void *)kinjector_rt_dlsym;
 	if (!strcmp(symbol, "dlclose"))
-		return (void *)akane_rt_dlclose;
+		return (void *)kinjector_rt_dlclose;
 	if (!strcmp(symbol, "dlerror"))
-		return (void *)akane_rt_dlerror;
+		return (void *)kinjector_rt_dlerror;
 
 	/* RTLD_DEFAULT/RTLD_NEXT need caller soinfo, which KInjector payloads lack;
 	 * resolve ourselves and fall through to libc only on a miss. */
@@ -310,16 +310,16 @@ void *akane_rt_dlsym(void *handle, const char *symbol)
 }
 
 __attribute__((visibility("default")))
-int akane_rt_dlclose(void *handle)
+int kinjector_rt_dlclose(void *handle)
 {
-	g_akane_rt_call_counts[AKANE_RT_CC_DLCLOSE]++;
+	g_kinjector_rt_call_counts[KINJECTOR_RT_CC_DLCLOSE]++;
 	return dlclose(handle);
 }
 
 __attribute__((visibility("default")))
-char *akane_rt_dlerror(void)
+char *kinjector_rt_dlerror(void)
 {
-	g_akane_rt_call_counts[AKANE_RT_CC_DLERROR]++;
+	g_kinjector_rt_call_counts[KINJECTOR_RT_CC_DLERROR]++;
 	return dlerror();
 }
 
@@ -327,23 +327,23 @@ char *akane_rt_dlerror(void)
  * loaded module. Called by the bootstrap worker before init_array, under
  * --register-to-solist. */
 __attribute__((visibility("default")))
-int akane_rt_linker_register(void)
+int kinjector_rt_linker_register(void)
 {
-	if (!akane_linker_discover())
+	if (!kinjector_linker_discover())
 		return -1;
 
-	int n = g_akane_rt_payload_count;
-	if (n > AKANE_RT_MAX_PAYLOADS) n = AKANE_RT_MAX_PAYLOADS;
+	int n = g_kinjector_rt_payload_count;
+	if (n > KINJECTOR_RT_MAX_PAYLOADS) n = KINJECTOR_RT_MAX_PAYLOADS;
 
 	int ok = 0;
 	for (int i = 0; i < n; i++) {
-		struct akane_rt_payload *p = &g_akane_rt_payloads[i];
+		struct kinjector_rt_payload *p = &g_kinjector_rt_payloads[i];
 		if (!p->base || !p->size)
 			continue;
-		if (akane_linker_register_payload(
+		if (kinjector_linker_register_payload(
 			(uint64_t)p->base, p->size,
 			(uint64_t)p->phdr, p->phnum,
-			g_akane_rt_names[i]))
+			g_kinjector_rt_names[i]))
 			ok++;
 	}
 	return ok > 0 ? 0 : -1;

@@ -1,8 +1,8 @@
 /*
- * KInjector runtime: bionic linker introspection. akane_linker_discover() locates
+ * KInjector runtime: bionic linker introspection. kinjector_linker_discover() locates
  * the linker via /proc/self/maps, parses its .symtab/.dynsym for the internal
  * solist/somain/sonext/g_dl_mutex symbols, then recovers the soinfo field
- * offsets heuristically by matching known values. akane_linker_register_payload()
+ * offsets heuristically by matching known values. kinjector_linker_register_payload()
  * then splices a synthetic soinfo into solist. Offsets are version-independent
  * because they're discovered, not hardcoded.
  */
@@ -26,12 +26,12 @@
 
 /* Synthetic soinfo + path string, in BSS (256 holds any bionic soinfo, max
  * ~0xe0). The runtime mapping outlives the target, so these stay valid in solist. */
-static uint8_t g_akane_syn_soinfo[256] __attribute__((aligned(8)));
-static char    g_akane_syn_name[256];
-static bool    g_akane_syn_active;
+static uint8_t g_kinjector_syn_soinfo[256] __attribute__((aligned(8)));
+static char    g_kinjector_syn_name[256];
+static bool    g_kinjector_syn_active;
 
 __attribute__((visibility("default")))
-struct akane_linker_state g_akane_linker_state;
+struct kinjector_linker_state g_kinjector_linker_state;
 
 /* /proc/self/maps walking. */
 typedef bool (*akl_map_cb)(uint64_t start, uint64_t end, int prot,
@@ -216,25 +216,25 @@ static bool akl_write_qword(uint64_t addr, uint64_t value)
 	return true;
 }
 
-bool akane_linker_discover(void)
+bool kinjector_linker_discover(void)
 {
-	struct akane_linker_state *st = &g_akane_linker_state;
+	struct kinjector_linker_state *st = &g_kinjector_linker_state;
 
 	/* idempotent */
 	if (st->version != 0)
 		return (st->flags & 2) != 0;
 
 	st->version = 1;
-	st->offsets.base    = AKANE_LINKER_OFF_NF;
-	st->offsets.size    = AKANE_LINKER_OFF_NF;
-	st->offsets.phdr    = AKANE_LINKER_OFF_NF;
-	st->offsets.phnum   = AKANE_LINKER_OFF_NF;
-	st->offsets.dynamic = AKANE_LINKER_OFF_NF;
-	st->offsets.strtab  = AKANE_LINKER_OFF_NF;
-	st->offsets.symtab  = AKANE_LINKER_OFF_NF;
-	st->offsets.bias    = AKANE_LINKER_OFF_NF;
-	st->offsets.strsz   = AKANE_LINKER_OFF_NF;
-	st->offsets.next    = AKANE_LINKER_OFF_NF;
+	st->offsets.base    = KINJECTOR_LINKER_OFF_NF;
+	st->offsets.size    = KINJECTOR_LINKER_OFF_NF;
+	st->offsets.phdr    = KINJECTOR_LINKER_OFF_NF;
+	st->offsets.phnum   = KINJECTOR_LINKER_OFF_NF;
+	st->offsets.dynamic = KINJECTOR_LINKER_OFF_NF;
+	st->offsets.strtab  = KINJECTOR_LINKER_OFF_NF;
+	st->offsets.symtab  = KINJECTOR_LINKER_OFF_NF;
+	st->offsets.bias    = KINJECTOR_LINKER_OFF_NF;
+	st->offsets.strsz   = KINJECTOR_LINKER_OFF_NF;
+	st->offsets.next    = KINJECTOR_LINKER_OFF_NF;
 
 	/* Step 1: find linker mapping. */
 	struct akl_find_linker_ctx fctx = {0};
@@ -393,30 +393,30 @@ bool akane_linker_discover(void)
 		memcpy(&v, st->somain_buf + i, 8);
 		if (!v) continue;
 
-		if (st->offsets.phdr == AKANE_LINKER_OFF_NF
+		if (st->offsets.phdr == KINJECTOR_LINKER_OFF_NF
 		    && v == expected_phdr) {
 			st->offsets.phdr = (uint16_t)i;
-		} else if (st->offsets.dynamic == AKANE_LINKER_OFF_NF
+		} else if (st->offsets.dynamic == KINJECTOR_LINKER_OFF_NF
 			   && expected_dynamic && v == expected_dynamic) {
 			st->offsets.dynamic = (uint16_t)i;
-		} else if (st->offsets.strtab == AKANE_LINKER_OFF_NF
+		} else if (st->offsets.strtab == KINJECTOR_LINKER_OFF_NF
 			   && (expected_strtab || biased_strtab)
 			   && (v == expected_strtab || v == biased_strtab)) {
 			st->offsets.strtab = (uint16_t)i;
-		} else if (st->offsets.symtab == AKANE_LINKER_OFF_NF
+		} else if (st->offsets.symtab == KINJECTOR_LINKER_OFF_NF
 			   && (expected_symtab || biased_symtab)
 			   && (v == expected_symtab || v == biased_symtab)) {
 			st->offsets.symtab = (uint16_t)i;
-		} else if (st->offsets.size == AKANE_LINKER_OFF_NF
+		} else if (st->offsets.size == KINJECTOR_LINKER_OFF_NF
 			   && expected_size && v == expected_size) {
 			st->offsets.size = (uint16_t)i;
-		} else if (st->offsets.bias == AKANE_LINKER_OFF_NF
+		} else if (st->offsets.bias == KINJECTOR_LINKER_OFF_NF
 			   && v == expected_bias) {
 			st->offsets.bias = (uint16_t)i;
-		} else if (st->offsets.phnum == AKANE_LINKER_OFF_NF
+		} else if (st->offsets.phnum == KINJECTOR_LINKER_OFF_NF
 			   && v == expected_phnum) {
 			st->offsets.phnum = (uint16_t)i;
-		} else if (st->offsets.strsz == AKANE_LINKER_OFF_NF
+		} else if (st->offsets.strsz == KINJECTOR_LINKER_OFF_NF
 			   && expected_strsz && v == expected_strsz) {
 			st->offsets.strsz = (uint16_t)i;
 		}
@@ -425,7 +425,7 @@ bool akane_linker_discover(void)
 	/* Step 6: `next` offset = the head soinfo qword (not an already-known
 	 * offset) that points to another soinfo whose base is an ELFMAG mapping. */
 	uint64_t solist_head = st->solist_value;
-	if (solist_head && akl_addr_readable(solist_head) && st->offsets.base != AKANE_LINKER_OFF_NF) {
+	if (solist_head && akl_addr_readable(solist_head) && st->offsets.base != KINJECTOR_LINKER_OFF_NF) {
 		uint8_t head_buf[256];
 		memcpy(head_buf, (const void *)(uintptr_t)solist_head, sizeof(head_buf));
 
@@ -468,23 +468,23 @@ bool akane_linker_discover(void)
 
 static inline void akl_set_qword(uint8_t *buf, uint16_t off, uint64_t v)
 {
-	if (off != AKANE_LINKER_OFF_NF)
+	if (off != KINJECTOR_LINKER_OFF_NF)
 		memcpy(buf + off, &v, 8);
 }
 
-bool akane_linker_register_payload(uint64_t base, uint64_t size,
+bool kinjector_linker_register_payload(uint64_t base, uint64_t size,
 				   uint64_t phdr, uint16_t phnum,
 				   const char *name)
 {
-	struct akane_linker_state *st = &g_akane_linker_state;
+	struct kinjector_linker_state *st = &g_kinjector_linker_state;
 
-	if (!akane_linker_discover())
+	if (!kinjector_linker_discover())
 		return false;
-	if (st->offsets.base == AKANE_LINKER_OFF_NF
-	    || st->offsets.next == AKANE_LINKER_OFF_NF
+	if (st->offsets.base == KINJECTOR_LINKER_OFF_NF
+	    || st->offsets.next == KINJECTOR_LINKER_OFF_NF
 	    || !st->solist_addr)
 		return false;
-	if (g_akane_syn_active)
+	if (g_kinjector_syn_active)
 		return false;   /* one registration supported */
 
 	uint64_t old_head = st->solist_value;
@@ -492,27 +492,27 @@ bool akane_linker_register_payload(uint64_t base, uint64_t size,
 		return false;
 
 	/* Clone solist's head as a template so unset fields inherit sane values. */
-	memcpy(g_akane_syn_soinfo, (const void *)(uintptr_t)old_head,
-	       sizeof(g_akane_syn_soinfo));
+	memcpy(g_kinjector_syn_soinfo, (const void *)(uintptr_t)old_head,
+	       sizeof(g_kinjector_syn_soinfo));
 
 	if (name) {
 		size_t i = 0;
-		while (i < sizeof(g_akane_syn_name) - 1 && name[i]) {
-			g_akane_syn_name[i] = name[i];
+		while (i < sizeof(g_kinjector_syn_name) - 1 && name[i]) {
+			g_kinjector_syn_name[i] = name[i];
 			i++;
 		}
-		g_akane_syn_name[i] = '\0';
+		g_kinjector_syn_name[i] = '\0';
 	} else {
-		g_akane_syn_name[0] = '\0';
+		g_kinjector_syn_name[0] = '\0';
 	}
 
 	/* Patch the fields introspectors read. csoloader maps the first PT_LOAD
 	 * at the allocation start (p_vaddr 0), so load_bias == base. */
-	akl_set_qword(g_akane_syn_soinfo, st->offsets.base,  base);
-	akl_set_qword(g_akane_syn_soinfo, st->offsets.size,  size);
-	akl_set_qword(g_akane_syn_soinfo, st->offsets.phdr,  phdr);
-	akl_set_qword(g_akane_syn_soinfo, st->offsets.phnum, (uint64_t)phnum);
-	akl_set_qword(g_akane_syn_soinfo, st->offsets.bias,  base);
+	akl_set_qword(g_kinjector_syn_soinfo, st->offsets.base,  base);
+	akl_set_qword(g_kinjector_syn_soinfo, st->offsets.size,  size);
+	akl_set_qword(g_kinjector_syn_soinfo, st->offsets.phdr,  phdr);
+	akl_set_qword(g_kinjector_syn_soinfo, st->offsets.phnum, (uint64_t)phnum);
+	akl_set_qword(g_kinjector_syn_soinfo, st->offsets.bias,  base);
 
 	/* Splice under dl_mutex (bionic's own solist walkers take it too). */
 	pthread_mutex_t *dlm = NULL;
@@ -526,13 +526,13 @@ bool akane_linker_register_payload(uint64_t base, uint64_t size,
 	memcpy(&cur_head, (const void *)(uintptr_t)st->solist_addr,
 	       sizeof(cur_head));
 
-	akl_set_qword(g_akane_syn_soinfo, st->offsets.next, cur_head);
+	akl_set_qword(g_kinjector_syn_soinfo, st->offsets.next, cur_head);
 
-	uint64_t our_si_addr = (uint64_t)(uintptr_t)g_akane_syn_soinfo;
+	uint64_t our_si_addr = (uint64_t)(uintptr_t)g_kinjector_syn_soinfo;
 	bool ok = akl_write_qword(st->solist_addr, our_si_addr);
 	if (ok) {
 		st->solist_value = our_si_addr;
-		g_akane_syn_active = true;
+		g_kinjector_syn_active = true;
 	}
 
 	if (dlm)

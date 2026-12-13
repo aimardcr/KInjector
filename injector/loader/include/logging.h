@@ -35,16 +35,16 @@ extern int g_csoloader_verbose;
 }
 #endif
 
-#define _AKANE_CSO_LOG(level_str, ...) do { \
+#define _KINJECTOR_CSO_LOG(level_str, ...) do { \
 	fprintf(stderr, "[" level_str "] " LOG_TAG ": " __VA_ARGS__); \
 	fputc('\n', stderr); \
 } while (0)
 
-#define LOGD(...) do { if (g_csoloader_verbose) _AKANE_CSO_LOG("D", __VA_ARGS__); } while (0)
-#define LOGI(...) do { if (g_csoloader_verbose) _AKANE_CSO_LOG("I", __VA_ARGS__); } while (0)
-#define LOGW(...) do { if (g_csoloader_verbose) _AKANE_CSO_LOG("W", __VA_ARGS__); } while (0)
-#define LOGE(...) do { if (g_csoloader_verbose) _AKANE_CSO_LOG("E", __VA_ARGS__); } while (0)
-#define LOGF(...) do { _AKANE_CSO_LOG("F", __VA_ARGS__); abort(); } while (0)
+#define LOGD(...) do { if (g_csoloader_verbose) _KINJECTOR_CSO_LOG("D", __VA_ARGS__); } while (0)
+#define LOGI(...) do { if (g_csoloader_verbose) _KINJECTOR_CSO_LOG("I", __VA_ARGS__); } while (0)
+#define LOGW(...) do { if (g_csoloader_verbose) _KINJECTOR_CSO_LOG("W", __VA_ARGS__); } while (0)
+#define LOGE(...) do { if (g_csoloader_verbose) _KINJECTOR_CSO_LOG("E", __VA_ARGS__); } while (0)
+#define LOGF(...) do { _KINJECTOR_CSO_LOG("F", __VA_ARGS__); abort(); } while (0)
 #define PLOGE(fmt, ...) do { \
 	if (g_csoloader_verbose) \
 		fprintf(stderr, "[E] " LOG_TAG ": " fmt ": %s\n", \

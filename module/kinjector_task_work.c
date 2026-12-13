@@ -14,9 +14,9 @@
 #include <linux/task_work.h>
 #include <linux/ptrace.h>
 
-#include "akane.h"
+#include "kinjector.h"
 
-struct akane_tw_work {
+struct kinjector_tw_work {
 	struct callback_head head;
 	unsigned long pc;
 	unsigned long arg0;
@@ -36,16 +36,16 @@ static __nocfi int call_task_work_add(struct task_struct *task,
 	return task_work_add_p(task, twork, notify);
 }
 
-static void akane_tw_callback(struct callback_head *cb)
+static void kinjector_tw_callback(struct callback_head *cb)
 {
-	struct akane_tw_work *w = container_of(cb, struct akane_tw_work, head);
+	struct kinjector_tw_work *w = container_of(cb, struct kinjector_tw_work, head);
 	struct pt_regs *regs = task_pt_regs(current);
 
 	/* Runs in the target's context, so copy_to_user hits its address space. */
 	if (w->saved_state_addr) {
 		if (copy_to_user((void __user *)w->saved_state_addr,
 				 regs, sizeof(*regs)) != 0) {
-			pr_err("akane: task_work failed to write saved state to 0x%lx (tid=%d)\n",
+			pr_err("kinjector: task_work failed to write saved state to 0x%lx (tid=%d)\n",
 			       w->saved_state_addr, task_pid_vnr(current));
 			goto done;
 		}
@@ -53,18 +53,18 @@ static void akane_tw_callback(struct callback_head *cb)
 
 	regs->regs[0] = w->arg0;
 	regs->pc      = w->pc;
-	pr_info("akane: task_work hijacked tid=%d pc<-0x%lx x0=0x%lx state@0x%lx\n",
+	pr_info("kinjector: task_work hijacked tid=%d pc<-0x%lx x0=0x%lx state@0x%lx\n",
 		task_pid_vnr(current), w->pc, w->arg0, w->saved_state_addr);
 
 done:
 	kfree(w);
 }
 
-long akane_task_work_handle(unsigned long arg)
+long kinjector_task_work_handle(unsigned long arg)
 {
-	struct akane_task_work req;
+	struct kinjector_task_work req;
 	struct task_struct *task;
-	struct akane_tw_work *w;
+	struct kinjector_tw_work *w;
 	long ret;
 
 	if (copy_from_user(&req, (void __user *)arg, sizeof(req)))
@@ -73,7 +73,7 @@ long akane_task_work_handle(unsigned long arg)
 	if (!req.pc)
 		return -EINVAL;
 
-	task = akane_get_task(req.pid);
+	task = kinjector_get_task(req.pid);
 	if (!task)
 		return -ESRCH;
 
@@ -83,7 +83,7 @@ long akane_task_work_handle(unsigned long arg)
 		return -ENOMEM;
 	}
 
-	init_task_work(&w->head, akane_tw_callback);
+	init_task_work(&w->head, kinjector_tw_callback);
 	w->pc		    = (unsigned long)req.pc;
 	w->arg0		    = (unsigned long)req.arg0;
 	w->saved_state_addr = (unsigned long)req.saved_state_addr;
@@ -96,7 +96,7 @@ long akane_task_work_handle(unsigned long arg)
 		return ret;
 	}
 
-	pr_info("akane: task_work queued pid=%d pc=0x%llx x0=0x%llx state=0x%llx\n",
+	pr_info("kinjector: task_work queued pid=%d pc=0x%llx x0=0x%llx state=0x%llx\n",
 		req.pid,
 		(unsigned long long)req.pc,
 		(unsigned long long)req.arg0,
@@ -104,15 +104,15 @@ long akane_task_work_handle(unsigned long arg)
 	return 0;
 }
 
-int akane_task_work_init(void)
+int kinjector_task_work_init(void)
 {
 	task_work_add_p = (task_work_add_fn)
-		akane_kallsyms_lookup("task_work_add");
+		kinjector_kallsyms_lookup("task_work_add");
 	if (!task_work_add_p) {
-		pr_err("akane: task_work: cannot resolve task_work_add\n");
+		pr_err("kinjector: task_work: cannot resolve task_work_add\n");
 		return -ENOENT;
 	}
 	return 0;
 }
 
-void akane_task_work_exit(void) {}
+void kinjector_task_work_exit(void) {}

@@ -1,9 +1,9 @@
-#ifndef AKANE_CTRL_MODULE_BLOBS_H
-#define AKANE_CTRL_MODULE_BLOBS_H
+#ifndef KINJECTOR_CTRL_MODULE_BLOBS_H
+#define KINJECTOR_CTRL_MODULE_BLOBS_H
 
-/* One entry per embedded akane.ko build; the table is generated at
+/* One entry per embedded kinjector.ko build; the table is generated at
  * injector-build time by scripts/build-injector.sh. */
-struct akane_ko_blob {
+struct kinjector_ko_blob {
 	const char          *label;          /* e.g. "android12-5.10" */
 	int                  android;
 	int                  kernel_major;
@@ -12,7 +12,7 @@ struct akane_ko_blob {
 	const unsigned char *end;
 };
 
-extern const struct akane_ko_blob akane_ko_blobs[];
-extern const unsigned akane_ko_blob_count;
+extern const struct kinjector_ko_blob kinjector_ko_blobs[];
+extern const unsigned kinjector_ko_blob_count;
 
-#endif /* AKANE_CTRL_MODULE_BLOBS_H */
+#endif /* KINJECTOR_CTRL_MODULE_BLOBS_H */

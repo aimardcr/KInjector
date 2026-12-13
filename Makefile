@@ -6,7 +6,7 @@ ABI          ?= arm64-v8a
 KERNELS ?= android16-6.12 android15-6.6 android14-6.1 android14-5.15 \
            android13-5.15 android13-5.10 android12-5.10
 
-KO_TARGETS  := $(addsuffix /akane.ko,$(addprefix $(OUT)/module/,$(KERNELS)))
+KO_TARGETS  := $(addsuffix /kinjector.ko,$(addprefix $(OUT)/module/,$(KERNELS)))
 MODULE_SRCS := $(wildcard $(PROJECT_ROOT)/module/*.c) \
                $(wildcard $(PROJECT_ROOT)/module/*.h) \
                $(PROJECT_ROOT)/module/Kbuild
@@ -20,7 +20,7 @@ all:
 module: $(KO_TARGETS)
 
 # Per-kernel build is allowed to fail; injector embeds whichever succeeded.
-$(OUT)/module/%/akane.ko: $(MODULE_SRCS)
+$(OUT)/module/%/kinjector.ko: $(MODULE_SRCS)
 	-@"$(SCRIPTS)/build-module.sh" "$(OUT)" "$*"
 
 injector:

@@ -24,7 +24,7 @@
 
 /* TODO: Better separate the job of the linker and the loader */
 
-/* Verbosity for the akane logging fork; 0 = errors+warnings only,
+/* Verbosity for the kinjector logging fork; 0 = errors+warnings only,
  * 1 = +info, 2 = +debug. The injector raises this from -v / -vv. */
 int g_csoloader_verbose = 0;
 

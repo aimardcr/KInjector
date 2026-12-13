@@ -6,17 +6,17 @@ or visible artifacts in `/proc/<pid>/maps`.
 
 ## Components
 
-- **`module/`**: `akane.ko`, the kernel module. Exposes `/dev/akane` and
+- **`module/`**: `kinjector.ko`, the kernel module. Exposes `/dev/kinjector` and
   four ioctl bands: memory (alloc / read / write / protect in a target's mm),
   maps (per-VMA naming for disguise, plus `HIDE_FROM_MEMORY` to mask perms to
   `---p` and block non-root `/proc/<pid>/{mem,smaps,pagemap}` +
   `process_vm_readv/writev` + `mincore`),
   hide (paths / modules / ports), and task_work (queue a `task_work_add` to
   redirect a target thread).
-- **`injector/controller/`**: `akane-injector`, the host-side CLI. Drives the
+- **`injector/controller/`**: `kinjector-injector`, the host-side CLI. Drives the
   kernel module to map the runtime + payload into the target, patches the
   payload's GOT, and hijacks a thread via task_work to enter the bootstrap.
-- **`injector/runtime/`**: `libakane-runtime.so`, loaded into the target
+- **`injector/runtime/`**: `libkinjector-runtime.so`, loaded into the target
   alongside every payload. Provides `dl_iterate_phdr` / `dladdr` / `dlopen` /
   `dlsym` / `dlclose` / `dlerror` hooks + a payload registry so libraries that
   introspect their own loaded image (Frida gadget, unwinders, sanitizers) find
@@ -39,7 +39,7 @@ or visible artifacts in `/proc/<pid>/maps`.
 
 The embedded-blob model requires a **GKI 2.0** device: i.e. a kernel with a
 frozen KMI (Kernel Module Interface), which is what lets a single prebuilt
-`akane.ko` load across any device on that branch via `finit_module()`.
+`kinjector.ko` load across any device on that branch via `finit_module()`.
 
 | Requirement | Supported |
 |-------------|-----------|
@@ -71,7 +71,7 @@ upgrading to Android 14.
 make                                                  # build everything under out/
 ./scripts/deploy.sh                                   # adb push to /data/local/tmp
 ./scripts/run.sh -p <pid> -s /data/local/tmp/your.so  # invoke on device
-adb shell su -c "rmmod akane"                         # unload (optional)
+adb shell su -c "rmmod kinjector"                         # unload (optional)
 ```
 
 Other Make targets: `make module`, `make injector`, `make clean`. Override the
@@ -79,9 +79,9 @@ ABI or kernel list per-invocation: `make ABI=armeabi-v7a`, `make KERNELS=android
 
 ## Module auto-load (multi-kernel)
 
-The build matrix produces one `akane.ko` per supported GKI kernel target;
-every successful build is `.incbin`'d into the same `akane-injector`
-binary. On each invocation the injector checks for `/dev/akane`, and on
+The build matrix produces one `kinjector.ko` per supported GKI kernel target;
+every successful build is `.incbin`'d into the same `kinjector-injector`
+binary. On each invocation the injector checks for `/dev/kinjector`, and on
 absence it:
 
 1. Reads `uname -r` (e.g. `5.10.236-android12-9-…`).
@@ -129,15 +129,15 @@ All outputs land under `out/`:
 ```
 out/
 ├── module/
-│   ├── android12-5.10/akane.ko           (embedded into the injector)
-│   ├── android13-5.10/akane.ko
-│   ├── android14-6.1/akane.ko
+│   ├── android12-5.10/kinjector.ko           (embedded into the injector)
+│   ├── android13-5.10/kinjector.ko
+│   ├── android14-6.1/kinjector.ko
 │   └── …                                  (one dir per KERNEL target)
 └── injector/
     ├── blobs/                             (generated .S + table.c for embedding)
     └── libs/arm64-v8a/
-        ├── akane-injector
-        └── libakane-runtime.so
+        ├── kinjector-injector
+        └── libkinjector-runtime.so
 ```
 
 `out/` is gitignored. Source trees stay clean.
@@ -153,7 +153,7 @@ make injector ABI=armeabi-v7a
 ## Credits
 
 - [**ddk**](https://github.com/Ylarod/ddk): Android kernel-module build
-  toolchain; `ghcr.io/ylarod/ddk-min` builds `akane.ko` against each GKI branch.
+  toolchain; `ghcr.io/ylarod/ddk-min` builds `kinjector.ko` against each GKI branch.
 - [**CSOLoader**](https://github.com/ThePedroo/CSOLoader): vendored in-process
   ELF loader (`injector/loader/`) that parses segments, resolves symbols, and
   applies relocations.

@@ -10,7 +10,7 @@
  * Default backend (csoloader_local_mem_ops) is a thin wrapper over
  * mmap/mprotect/munmap, preserving the loader's original in-process
  * behavior with no observable difference. Cross-process backends
- * (e.g. akane_backend.c) implement the same vtable but redirect into
+ * (e.g. kinjector_backend.c) implement the same vtable but redirect into
  * another process's address space.
  *
  * Lifecycle of one library:

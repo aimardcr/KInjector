@@ -5,7 +5,7 @@
  */
 
 /*
- * Cross-process memory backend for CSOLoader, driven by /dev/akane.
+ * Cross-process memory backend for CSOLoader, driven by /dev/kinjector.
  *
  * Lifecycle of one library:
  *   reserve     -> alloc_mem in target (RWX VMA, broad MAY-flags) +
@@ -15,7 +15,7 @@
  *   protect     -> record desired final per-range protection
  *   commit      -> mem_write(mirror -> target, full size) +
  *                  mem_protect each recorded range to its final perms
- *   release     -> AKANE_IOC_MEMORY_FREE + free(mirror)
+ *   release     -> KINJECTOR_IOC_MEMORY_FREE + free(mirror)
  *
  * The mirror always stays writable in the controller during load, so the
  * intermediate "make-writable / restore-prot" mprotects from CSOLoader's
@@ -34,8 +34,8 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-#include "akane_backend.h"
-#include "akane_uapi.h"
+#include "kinjector_backend.h"
+#include "kinjector_uapi.h"
 
 #define container_of(ptr, type, member) \
 	((type *)((char *)(ptr) - offsetof(type, member)))
@@ -47,7 +47,7 @@ struct seg_prot {
 };
 
 struct csoloader_mem_ctx {
-	struct akane_backend *be;
+	struct kinjector_backend *be;
 	uint64_t handle;
 	uint64_t target_addr;
 	void    *mirror;
@@ -72,12 +72,12 @@ static int seg_record(struct csoloader_mem_ctx *ctx,
 	return 0;
 }
 
-static int akane_pidprot_from_unix(int prot)
+static int kinjector_pidprot_from_unix(int prot)
 {
 	int p = 0;
-	if (prot & PROT_READ)  p |= AKANE_PROT_READ;
-	if (prot & PROT_WRITE) p |= AKANE_PROT_WRITE;
-	if (prot & PROT_EXEC)  p |= AKANE_PROT_EXEC;
+	if (prot & PROT_READ)  p |= KINJECTOR_PROT_READ;
+	if (prot & PROT_WRITE) p |= KINJECTOR_PROT_WRITE;
+	if (prot & PROT_EXEC)  p |= KINJECTOR_PROT_EXEC;
 	return p;
 }
 
@@ -86,7 +86,7 @@ static int ab_reserve(struct csoloader_mem_ops *self,
 		      struct csoloader_mem_ctx **ctx_out,
 		      void **base_out, void **target_out)
 {
-	struct akane_backend *be = container_of(self, struct akane_backend, ops);
+	struct kinjector_backend *be = container_of(self, struct kinjector_backend, ops);
 	struct csoloader_mem_ctx *ctx = calloc(1, sizeof(*ctx));
 	if (!ctx) return -1;
 
@@ -113,20 +113,20 @@ static int ab_reserve(struct csoloader_mem_ops *self,
 	 * Pass 0 so the kernel walks the target's own VMA list for a free
 	 * gap via am_find_unmapped(). */
 	(void)hint;
-	struct akane_memory_alloc req = {
+	struct kinjector_memory_alloc req = {
 		.pid       = be->target_pid,
 		/* Reserve with full perms so per-segment narrowing in commit
 		 * is always allowed (MAY-flags follow initial prot in the
 		 * kernel module). */
-		.prot      = AKANE_PROT_READ | AKANE_PROT_WRITE | AKANE_PROT_EXEC,
+		.prot      = KINJECTOR_PROT_READ | KINJECTOR_PROT_WRITE | KINJECTOR_PROT_EXEC,
 		.size      = size,
 		.hint_addr = 0,
 		.addr      = 0,
 		.handle    = 0,
 	};
-	if (ioctl(be->akane_fd, AKANE_IOC_MEMORY_ALLOC, &req) < 0) {
+	if (ioctl(be->kinjector_fd, KINJECTOR_IOC_MEMORY_ALLOC, &req) < 0) {
 		fprintf(stderr,
-			"akane_backend: AKANE_IOC_MEMORY_ALLOC(pid=%d, size=%zu): %s\n",
+			"kinjector_backend: KINJECTOR_IOC_MEMORY_ALLOC(pid=%d, size=%zu): %s\n",
 			be->target_pid, size, strerror(errno));
 		munmap(ctx->mirror, size);   /* mmap'd above -- not free() */
 		free(ctx);
@@ -184,20 +184,20 @@ static int ab_protect(struct csoloader_mem_ctx *ctx,
 static int ab_commit(struct csoloader_mem_ctx *ctx, void *base, size_t size)
 {
 	(void)base;
-	struct akane_backend *be = ctx->be;
+	struct kinjector_backend *be = ctx->be;
 
 	/* 1. push the entire mirror to target in one shot. */
-	struct akane_memory_io wio = {
+	struct kinjector_memory_io wio = {
 		.pid  = be->target_pid,
 		.addr = ctx->target_addr,
 		.buf  = (uint64_t)(uintptr_t)ctx->mirror,
 		.len  = size,
 		.done = 0,
 	};
-	if (ioctl(be->akane_fd, AKANE_IOC_MEMORY_WRITE, &wio) < 0 ||
+	if (ioctl(be->kinjector_fd, KINJECTOR_IOC_MEMORY_WRITE, &wio) < 0 ||
 	    wio.done != size) {
 		fprintf(stderr,
-			"akane_backend: MEM_WRITE pid=%d addr=0x%llx size=%zu (done=%llu): %s\n",
+			"kinjector_backend: MEM_WRITE pid=%d addr=0x%llx size=%zu (done=%llu): %s\n",
 			be->target_pid,
 			(unsigned long long)ctx->target_addr, size,
 			(unsigned long long)wio.done, strerror(errno));
@@ -208,15 +208,15 @@ static int ab_commit(struct csoloader_mem_ctx *ctx, void *base, size_t size)
 	 * to a given range wins, which mirrors what mprotect(2) would do. */
 	for (size_t i = 0; i < ctx->segs_count; i++) {
 		const struct seg_prot *s = &ctx->segs[i];
-		struct akane_memory_protect pr = {
+		struct kinjector_memory_protect pr = {
 			.pid  = be->target_pid,
-			.prot = akane_pidprot_from_unix(s->prot),
+			.prot = kinjector_pidprot_from_unix(s->prot),
 			.addr = ctx->target_addr + s->off,
 			.len  = s->len,
 		};
-		if (ioctl(be->akane_fd, AKANE_IOC_MEMORY_PROTECT, &pr) < 0) {
+		if (ioctl(be->kinjector_fd, KINJECTOR_IOC_MEMORY_PROTECT, &pr) < 0) {
 			fprintf(stderr,
-				"akane_backend: MEM_PROTECT off=0x%zx len=%zu prot=0x%x: %s\n",
+				"kinjector_backend: MEM_PROTECT off=0x%zx len=%zu prot=0x%x: %s\n",
 				s->off, s->len, pr.prot, strerror(errno));
 			return -1;
 		}
@@ -229,14 +229,14 @@ static int ab_release(struct csoloader_mem_ctx *ctx, void *base, size_t size)
 	(void)base; (void)size;
 	if (!ctx) return 0;
 
-	struct akane_backend *be = ctx->be;
+	struct kinjector_backend *be = ctx->be;
 	if (ctx->handle) {
-		struct akane_memory_handle req = { .handle = ctx->handle };
-		if (ioctl(be->akane_fd, AKANE_IOC_MEMORY_FREE, &req) < 0) {
+		struct kinjector_memory_handle req = { .handle = ctx->handle };
+		if (ioctl(be->kinjector_fd, KINJECTOR_IOC_MEMORY_FREE, &req) < 0) {
 			/* Best-effort; the mapping may already be gone if the
 			 * target exited. Don't fail the unload. */
 			fprintf(stderr,
-				"akane_backend: FREE_MEM handle=%llu: %s\n",
+				"kinjector_backend: FREE_MEM handle=%llu: %s\n",
 				(unsigned long long)ctx->handle, strerror(errno));
 		}
 	}
@@ -248,7 +248,7 @@ static int ab_release(struct csoloader_mem_ctx *ctx, void *base, size_t size)
 
 /*
  * Detach: persistent injection. Tell the kernel to drop the handle but
- * KEEP the target's [akane:N] mapping alive. The target's pages stay
+ * KEEP the target's [kinjector:N] mapping alive. The target's pages stay
  * referenced via the live VMA; kernel-side bookkeeping migrates to the
  * detached list and is reclaimed on module unload. Then free our
  * controller-side mirror + ctx. After this, the .so persists in the
@@ -259,12 +259,12 @@ static int ab_detach(struct csoloader_mem_ctx *ctx, void *base, size_t size)
 	(void)base; (void)size;
 	if (!ctx) return 0;
 
-	struct akane_backend *be = ctx->be;
+	struct kinjector_backend *be = ctx->be;
 	if (ctx->handle) {
-		struct akane_memory_handle req = { .handle = ctx->handle };
-		if (ioctl(be->akane_fd, AKANE_IOC_MEMORY_DETACH, &req) < 0) {
+		struct kinjector_memory_handle req = { .handle = ctx->handle };
+		if (ioctl(be->kinjector_fd, KINJECTOR_IOC_MEMORY_DETACH, &req) < 0) {
 			fprintf(stderr,
-				"akane_backend: DETACH_MEM handle=%llu: %s\n",
+				"kinjector_backend: DETACH_MEM handle=%llu: %s\n",
 				(unsigned long long)ctx->handle, strerror(errno));
 			/* Fall through and free our side regardless. */
 		}
@@ -285,7 +285,7 @@ static int ab_find_dep_target(struct csoloader_mem_ops *self,
 			      char *path_out, size_t path_cap,
 			      void **target_base_out)
 {
-	struct akane_backend *be = container_of(self, struct akane_backend, ops);
+	struct kinjector_backend *be = container_of(self, struct kinjector_backend, ops);
 	char maps_path[64];
 	snprintf(maps_path, sizeof(maps_path), "/proc/%d/maps", be->target_pid);
 
@@ -331,13 +331,13 @@ static int ab_find_dep_target(struct csoloader_mem_ops *self,
 	return 0;
 }
 
-int akane_backend_init(struct akane_backend *be, pid_t target_pid)
+int kinjector_backend_init(struct kinjector_backend *be, pid_t target_pid)
 {
 	memset(be, 0, sizeof(*be));
 	be->target_pid = target_pid;
-	be->akane_fd   = open("/dev/akane", O_RDWR);
-	if (be->akane_fd < 0) {
-		fprintf(stderr, "akane_backend: open /dev/akane: %s\n",
+	be->kinjector_fd   = open("/dev/kinjector", O_RDWR);
+	if (be->kinjector_fd < 0) {
+		fprintf(stderr, "kinjector_backend: open /dev/kinjector: %s\n",
 			strerror(errno));
 		return -1;
 	}
@@ -354,10 +354,10 @@ int akane_backend_init(struct akane_backend *be, pid_t target_pid)
 	return 0;
 }
 
-void akane_backend_deinit(struct akane_backend *be)
+void kinjector_backend_deinit(struct kinjector_backend *be)
 {
-	if (be->akane_fd >= 0) {
-		close(be->akane_fd);
-		be->akane_fd = -1;
+	if (be->kinjector_fd >= 0) {
+		close(be->kinjector_fd);
+		be->kinjector_fd = -1;
 	}
 }

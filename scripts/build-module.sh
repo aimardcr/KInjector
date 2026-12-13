@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build akane.ko against a specific ddk-min kernel variant into
+# Build kinjector.ko against a specific ddk-min kernel variant into
 # $OUT/module/$KERNEL/. Per-kernel scratch dirs (module/build-$KERNEL) keep
 # parallel builds isolated; a failed variant is skipped, not fatal.
 set -e
@@ -26,7 +26,7 @@ case "$(uname -s)" in
 	*)      DOCKER="sudo docker" ;;
 esac
 
-echo "building akane.ko against $KERNEL ..."
+echo "building kinjector.ko against $KERNEL ..."
 
 cd "$MODULE_DIR"
 if ! $DOCKER run --rm -v "$PWD:/work" -w /work "$IMAGE" sh -c "\
@@ -38,5 +38,5 @@ if ! $DOCKER run --rm -v "$PWD:/work" -w /work "$IMAGE" sh -c "\
 fi
 
 mkdir -p "$OUT/module/$KERNEL"
-cp "$MODULE_DIR/$SCRATCH/akane.ko" "$OUT/module/$KERNEL/akane.ko"
-echo "  -> $OUT/module/$KERNEL/akane.ko"
+cp "$MODULE_DIR/$SCRATCH/kinjector.ko" "$OUT/module/$KERNEL/kinjector.ko"
+echo "  -> $OUT/module/$KERNEL/kinjector.ko"

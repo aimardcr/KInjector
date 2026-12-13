@@ -5,23 +5,23 @@
  */
 
 /*
- * Akane cross-process backend for CSOLoader.
+ * KInjector cross-process backend for CSOLoader.
  *
- * Wraps /dev/akane ioctls behind a csoloader_mem_ops vtable so a
+ * Wraps /dev/kinjector ioctls behind a csoloader_mem_ops vtable so a
  * controller process can load shared libraries into a different PID's
  * address space.
  *
  * Usage:
- *   struct akane_backend ab;
- *   if (akane_backend_init(&ab, target_pid) != 0) ...;
+ *   struct kinjector_backend ab;
+ *   if (kinjector_backend_init(&ab, target_pid) != 0) ...;
  *   struct csoloader lib = { .mem_ops = &ab.ops };
  *   csoloader_load(&lib, "/path/to/lib.so");
  *   ...
  *   csoloader_unload(&lib);
- *   akane_backend_deinit(&ab);
+ *   kinjector_backend_deinit(&ab);
  */
-#ifndef AKANE_BACKEND_H
-#define AKANE_BACKEND_H
+#ifndef KINJECTOR_BACKEND_H
+#define KINJECTOR_BACKEND_H
 
 #include <sys/types.h>
 
@@ -31,14 +31,14 @@
 extern "C" {
 #endif
 
-struct akane_backend {
+struct kinjector_backend {
 	struct csoloader_mem_ops ops;     /* install in csoloader.mem_ops */
 	pid_t target_pid;
-	int   akane_fd;
+	int   kinjector_fd;
 };
 
-int  akane_backend_init  (struct akane_backend *be, pid_t target_pid);
-void akane_backend_deinit(struct akane_backend *be);
+int  kinjector_backend_init  (struct kinjector_backend *be, pid_t target_pid);
+void kinjector_backend_deinit(struct kinjector_backend *be);
 
 #ifdef __cplusplus
 }

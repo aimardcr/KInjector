@@ -1,8 +1,8 @@
-#ifndef AKANE_CTRL_MODULE_LOAD_H
-#define AKANE_CTRL_MODULE_LOAD_H
+#ifndef KINJECTOR_CTRL_MODULE_LOAD_H
+#define KINJECTOR_CTRL_MODULE_LOAD_H
 
-/* Ensure /dev/akane exists, loading the embedded akane.ko via memfd +
+/* Ensure /dev/kinjector exists, loading the embedded kinjector.ko via memfd +
  * finit_module if needed (requires CAP_SYS_MODULE). Returns 0 / -1. */
-int akane_module_ensure_loaded(void);
+int kinjector_module_ensure_loaded(void);
 
-#endif /* AKANE_CTRL_MODULE_LOAD_H */
+#endif /* KINJECTOR_CTRL_MODULE_LOAD_H */

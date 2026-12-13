@@ -1,9 +1,9 @@
-#ifndef AKANE_CTRL_ARGS_H
-#define AKANE_CTRL_ARGS_H
+#ifndef KINJECTOR_CTRL_ARGS_H
+#define KINJECTOR_CTRL_ARGS_H
 
 #include <sys/types.h>
 
-struct akane_args {
+struct kinjector_args {
 	pid_t       target_pid;
 	const char *so_path;
 	int         hide_from_memory;
@@ -11,9 +11,9 @@ struct akane_args {
 	int         verbose;
 };
 
-void akane_args_usage(void);
+void kinjector_args_usage(void);
 
 /* Returns 0 on success, 1 on --help (caller returns 0), 2 on bad args. */
-int akane_args_parse(int argc, char **argv, struct akane_args *out);
+int kinjector_args_parse(int argc, char **argv, struct kinjector_args *out);
 
-#endif /* AKANE_CTRL_ARGS_H */
+#endif /* KINJECTOR_CTRL_ARGS_H */

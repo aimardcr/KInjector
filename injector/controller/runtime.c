@@ -6,8 +6,8 @@
 #include "csoloader.h"
 #include "elf_util.h"
 
-int akane_runtime_load(struct akane_backend *backend,
-                       struct akane_runtime_info *out)
+int kinjector_runtime_load(struct kinjector_backend *backend,
+                       struct kinjector_runtime_info *out)
 {
 	struct csoloader rt = {0};
 	rt.mem_ops = &backend->ops;
@@ -18,30 +18,30 @@ int akane_runtime_load(struct akane_backend *backend,
 	}
 
 	out->hook_dl_iterate_phdr = (uint64_t)
-		csoloader_elf_symb_address_exported(rt.img, "akane_rt_dl_iterate_phdr");
+		csoloader_elf_symb_address_exported(rt.img, "kinjector_rt_dl_iterate_phdr");
 	out->hook_dladdr  = (uint64_t)
-		csoloader_elf_symb_address_exported(rt.img, "akane_rt_dladdr");
+		csoloader_elf_symb_address_exported(rt.img, "kinjector_rt_dladdr");
 	out->hook_dlopen  = (uint64_t)
-		csoloader_elf_symb_address_exported(rt.img, "akane_rt_dlopen");
+		csoloader_elf_symb_address_exported(rt.img, "kinjector_rt_dlopen");
 	out->hook_dlsym   = (uint64_t)
-		csoloader_elf_symb_address_exported(rt.img, "akane_rt_dlsym");
+		csoloader_elf_symb_address_exported(rt.img, "kinjector_rt_dlsym");
 	out->hook_dlclose = (uint64_t)
-		csoloader_elf_symb_address_exported(rt.img, "akane_rt_dlclose");
+		csoloader_elf_symb_address_exported(rt.img, "kinjector_rt_dlclose");
 	out->hook_dlerror = (uint64_t)
-		csoloader_elf_symb_address_exported(rt.img, "akane_rt_dlerror");
+		csoloader_elf_symb_address_exported(rt.img, "kinjector_rt_dlerror");
 
 	out->payloads_addr = (uint64_t)
-		csoloader_elf_symb_address_exported(rt.img, "g_akane_rt_payloads");
+		csoloader_elf_symb_address_exported(rt.img, "g_kinjector_rt_payloads");
 	out->names_addr = (uint64_t)
-		csoloader_elf_symb_address_exported(rt.img, "g_akane_rt_names");
+		csoloader_elf_symb_address_exported(rt.img, "g_kinjector_rt_names");
 	out->count_addr = (uint64_t)
-		csoloader_elf_symb_address_exported(rt.img, "g_akane_rt_payload_count");
+		csoloader_elf_symb_address_exported(rt.img, "g_kinjector_rt_payload_count");
 	out->call_counts_addr = (uint64_t)
-		csoloader_elf_symb_address_exported(rt.img, "g_akane_rt_call_counts");
+		csoloader_elf_symb_address_exported(rt.img, "g_kinjector_rt_call_counts");
 	out->linker_register_fn = (uint64_t)
-		csoloader_elf_symb_address_exported(rt.img, "akane_rt_linker_register");
+		csoloader_elf_symb_address_exported(rt.img, "kinjector_rt_linker_register");
 	out->linker_state_addr = (uint64_t)
-		csoloader_elf_symb_address_exported(rt.img, "g_akane_linker_state");
+		csoloader_elf_symb_address_exported(rt.img, "g_kinjector_linker_state");
 
 	if (!out->hook_dl_iterate_phdr || !out->hook_dladdr ||
 	    !out->hook_dlopen || !out->hook_dlsym ||

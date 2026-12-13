@@ -1,7 +1,7 @@
-obj-m       += akane.o
-akane-objs  := akane_core.o \
+obj-m       += kinjector.o
+kinjector-objs  := kinjector_core.o \
                kinjector_memory.o \
                kinjector_maps.o \
-               akane_hide.o \
+               kinjector_hide.o \
                kinjector_task_work.o
 ccflags-y   += -I$(src)

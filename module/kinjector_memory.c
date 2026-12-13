@@ -6,7 +6,7 @@
  * persists past controller exit).
  *
  * We mmgrab() (not mmget()) the target mm so the struct stays valid for the
- * pointer comparisons in akane_memory_find_handle() while letting the address
+ * pointer comparisons in kinjector_memory_find_handle() while letting the address
  * space die; mmget_not_zero() at free time tells us whether it did.
  */
 #include <linux/module.h>
@@ -26,7 +26,7 @@
 #include <asm/tlb.h>
 #endif
 
-#include "akane.h"
+#include "kinjector.h"
 
 #define AM_MAX_PAGES	65536			/* 256 MiB at 4K pages */
 #define AM_MAX_SIZE	(AM_MAX_PAGES * PAGE_SIZE)
@@ -165,21 +165,21 @@ call_mprotect_fixup(struct mm_struct *mm, struct vm_area_struct *vma,
  * had no veto, so splitting already works there and this is a no-op.
  */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 11, 0)
-static struct vm_operations_struct akane_special_vmops;
-static bool akane_special_vmops_ready;
+static struct vm_operations_struct kinjector_special_vmops;
+static bool kinjector_special_vmops_ready;
 #endif
 
-static void akane_allow_vma_split(struct vm_area_struct *vma)
+static void kinjector_allow_vma_split(struct vm_area_struct *vma)
 {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 11, 0)
 	if (!vma->vm_ops)
 		return;
-	if (!akane_special_vmops_ready) {
-		akane_special_vmops = *vma->vm_ops;
-		akane_special_vmops.may_split = NULL;
-		akane_special_vmops_ready = true;
+	if (!kinjector_special_vmops_ready) {
+		kinjector_special_vmops = *vma->vm_ops;
+		kinjector_special_vmops.may_split = NULL;
+		kinjector_special_vmops_ready = true;
 	}
-	vma->vm_ops = &akane_special_vmops;
+	vma->vm_ops = &kinjector_special_vmops;
 #else
 	(void)vma;
 #endif
@@ -265,7 +265,7 @@ static void am_handle_free(struct am_handle *h)
 
 	if (!h)
 		return;
-	akane_mask_unregister(&h->spec);
+	kinjector_mask_unregister(&h->spec);
 	if (h->mm)
 		mmdrop(h->mm);
 	if (h->pages) {
@@ -302,14 +302,14 @@ static long am_create(pid_t pid, u32 prot, unsigned long size,
 
 	if (!size || size > AM_MAX_SIZE || (size & ~PAGE_MASK))
 		return -EINVAL;
-	if (prot & ~AKANE_PROT_MASK)
+	if (prot & ~KINJECTOR_PROT_MASK)
 		return -EINVAL;
 	if (hint_addr & ~PAGE_MASK)
 		return -EINVAL;
 
 	nr_pages = size >> PAGE_SHIFT;
 
-	mm = akane_get_target_mm(pid);
+	mm = kinjector_get_target_mm(pid);
 	if (!mm)
 		return -ESRCH;
 
@@ -343,15 +343,15 @@ static long am_create(pid_t pid, u32 prot, unsigned long size,
 	}
 
 	vma = call_install_special_mapping(mm, addr, size,
-			akane_prot_to_vm(prot) | VM_DONTEXPAND | VM_DONTDUMP,
+			kinjector_prot_to_vm(prot) | VM_DONTEXPAND | VM_DONTDUMP,
 			&h->spec);
 	if (IS_ERR(vma)) {
 		ret = PTR_ERR(vma);
 		goto out_unlock;
 	}
 
-	/* So a later PROTECT can narrow a sub-range (see akane_allow_vma_split). */
-	akane_allow_vma_split(vma);
+	/* So a later PROTECT can narrow a sub-range (see kinjector_allow_vma_split). */
+	kinjector_allow_vma_split(vma);
 
 	mmap_write_unlock(mm);
 
@@ -363,12 +363,12 @@ static long am_create(pid_t pid, u32 prot, unsigned long size,
 	mmput(mm);
 
 	/* Hidden by default; controller exposes it later via MAPS_SET_ATTRS. */
-	akane_mask_register(&h->spec, AKANE_MAPS_HIDE_FROM_MEMORY);
+	kinjector_mask_register(&h->spec, KINJECTOR_MAPS_HIDE_FROM_MEMORY);
 
 	*out_addr = addr;
 	*out_id   = h->id;
 
-	pr_info("akane: memory_alloc id=%u %lu bytes at 0x%lx (pid=%d)\n",
+	pr_info("kinjector: memory_alloc id=%u %lu bytes at 0x%lx (pid=%d)\n",
 		h->id, size, addr, pid ? pid : task_pid_vnr(current));
 	return 0;
 
@@ -382,9 +382,9 @@ out_mmput:
 	return ret;
 }
 
-long akane_memory_alloc_handle(unsigned long arg)
+long kinjector_memory_alloc_handle(unsigned long arg)
 {
-	struct akane_memory_alloc req;
+	struct kinjector_memory_alloc req;
 	unsigned long addr = 0;
 	u32 id = 0;
 	long ret;
@@ -406,9 +406,9 @@ long akane_memory_alloc_handle(unsigned long arg)
 	return 0;
 }
 
-long akane_memory_free_handle(unsigned long arg)
+long kinjector_memory_free_handle(unsigned long arg)
 {
-	struct akane_memory_handle req;
+	struct kinjector_memory_handle req;
 	struct am_handle *h;
 
 	if (copy_from_user(&req, (void __user *)arg, sizeof(req)))
@@ -421,16 +421,16 @@ long akane_memory_free_handle(unsigned long arg)
 	if (!h)
 		return -ENOENT;
 
-	pr_info("akane: memory_free id=%u 0x%lx (%lu bytes)\n",
+	pr_info("kinjector: memory_free id=%u 0x%lx (%lu bytes)\n",
 		h->id, h->addr, h->size);
 	am_handle_destroy(h);
 	return 0;
 }
 
 /* DETACH: drop the kernel handle but leave the mapping in place. */
-long akane_memory_detach_handle(unsigned long arg)
+long kinjector_memory_detach_handle(unsigned long arg)
 {
-	struct akane_memory_handle req;
+	struct kinjector_memory_handle req;
 	struct am_handle *h;
 
 	if (copy_from_user(&req, (void __user *)arg, sizeof(req)))
@@ -447,7 +447,7 @@ long akane_memory_detach_handle(unsigned long arg)
 	list_add(&h->detached, &am_detached);
 	mutex_unlock(&am_detached_lock);
 
-	pr_info("akane: memory_detach id=%u 0x%lx (%lu bytes) -- mapping persists\n",
+	pr_info("kinjector: memory_detach id=%u 0x%lx (%lu bytes) -- mapping persists\n",
 		h->id, h->addr, h->size);
 	return 0;
 }
@@ -472,7 +472,7 @@ static long am_rw(pid_t pid, unsigned long addr,
 	if (len > INT_MAX)
 		return -EINVAL;
 
-	task = akane_get_task(pid);
+	task = kinjector_get_task(pid);
 	if (!task)
 		return -ESRCH;
 
@@ -517,7 +517,7 @@ static long am_rw(pid_t pid, unsigned long addr,
 
 static long am_rw_handle(unsigned long arg, bool write)
 {
-	struct akane_memory_io req;
+	struct kinjector_memory_io req;
 	unsigned long done = 0;
 	long ret;
 
@@ -536,12 +536,12 @@ static long am_rw_handle(unsigned long arg, bool write)
 	return ret;
 }
 
-long akane_memory_read_handle(unsigned long arg)
+long kinjector_memory_read_handle(unsigned long arg)
 {
 	return am_rw_handle(arg, false);
 }
 
-long akane_memory_write_handle(unsigned long arg)
+long kinjector_memory_write_handle(unsigned long arg)
 {
 	return am_rw_handle(arg, true);
 }
@@ -560,13 +560,13 @@ static long am_protect(pid_t pid, unsigned int prot,
 
 	if (!len || (len & ~PAGE_MASK) || (addr & ~PAGE_MASK))
 		return -EINVAL;
-	if (prot & ~AKANE_PROT_MASK)
+	if (prot & ~KINJECTOR_PROT_MASK)
 		return -EINVAL;
 	end = addr + len;
 	if (end < addr)
 		return -EINVAL;
 
-	mm = akane_get_target_mm(pid);
+	mm = kinjector_get_target_mm(pid);
 	if (!mm)
 		return -ESRCH;
 
@@ -591,7 +591,7 @@ static long am_protect(pid_t pid, unsigned int prot,
 	newflags = (vma->vm_flags &
 		    ~(VM_READ | VM_WRITE | VM_EXEC |
 		      VM_MAYREAD | VM_MAYWRITE | VM_MAYEXEC)) |
-		   akane_prot_to_vm(prot);
+		   kinjector_prot_to_vm(prot);
 
 	ret = call_mprotect_fixup(mm, vma, &prev, addr, end, newflags);
 
@@ -600,14 +600,14 @@ unlock:
 	mmput(mm);
 
 	if (!ret)
-		pr_info("akane: memory_protect 0x%lx +%lu prot=0x%x pid=%d\n",
+		pr_info("kinjector: memory_protect 0x%lx +%lu prot=0x%x pid=%d\n",
 			addr, len, prot, pid ? pid : task_pid_vnr(current));
 	return ret;
 }
 
-long akane_memory_protect_handle(unsigned long arg)
+long kinjector_memory_protect_handle(unsigned long arg)
 {
-	struct akane_memory_protect req;
+	struct kinjector_memory_protect req;
 
 	if (copy_from_user(&req, (void __user *)arg, sizeof(req)))
 		return -EFAULT;
@@ -619,7 +619,7 @@ long akane_memory_protect_handle(unsigned long arg)
 
 /* Accessors used by kinjector_maps.c. */
 
-struct am_handle *akane_memory_find_handle(struct mm_struct *target_mm,
+struct am_handle *kinjector_memory_find_handle(struct mm_struct *target_mm,
 					   unsigned long addr)
 {
 	struct am_handle *h;
@@ -643,7 +643,7 @@ struct am_handle *akane_memory_find_handle(struct mm_struct *target_mm,
 	return NULL;
 }
 
-int akane_memory_handle_set_name(struct am_handle *h,
+int kinjector_memory_handle_set_name(struct am_handle *h,
 				 const char __user *user_name, u32 len)
 {
 	char *new_name = NULL;
@@ -675,43 +675,43 @@ int akane_memory_handle_set_name(struct am_handle *h,
 	return 0;
 }
 
-void *akane_memory_handle_spec(struct am_handle *h)
+void *kinjector_memory_handle_spec(struct am_handle *h)
 {
 	return &h->spec;
 }
 
-int akane_memory_init(void)
+int kinjector_memory_init(void)
 {
 	install_special_mapping_p = (install_special_mapping_fn)
-		akane_kallsyms_lookup("_install_special_mapping");
+		kinjector_kallsyms_lookup("_install_special_mapping");
 	do_munmap_p = (do_munmap_fn)
-		akane_kallsyms_lookup("do_munmap");
+		kinjector_kallsyms_lookup("do_munmap");
 	access_process_vm_p = (access_process_vm_fn)
-		akane_kallsyms_lookup("access_process_vm");
+		kinjector_kallsyms_lookup("access_process_vm");
 	mprotect_fixup_p = (mprotect_fixup_fn)
-		akane_kallsyms_lookup("mprotect_fixup");
+		kinjector_kallsyms_lookup("mprotect_fixup");
 
 	if (!install_special_mapping_p || !do_munmap_p ||
 	    !access_process_vm_p || !mprotect_fixup_p) {
-		pr_err("akane: memory: failed to resolve a required symbol\n");
+		pr_err("kinjector: memory: failed to resolve a required symbol\n");
 		return -ENOENT;
 	}
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
 	/* Not EXPORT_SYMBOL'd on every kernel; resolve rather than link. */
 	tlb_gather_mmu_p = (tlb_gather_mmu_fn)
-		akane_kallsyms_lookup("tlb_gather_mmu");
+		kinjector_kallsyms_lookup("tlb_gather_mmu");
 	tlb_finish_mmu_p = (tlb_finish_mmu_fn)
-		akane_kallsyms_lookup("tlb_finish_mmu");
+		kinjector_kallsyms_lookup("tlb_finish_mmu");
 	if (!tlb_gather_mmu_p || !tlb_finish_mmu_p) {
-		pr_err("akane: memory: failed to resolve tlb_gather_mmu/tlb_finish_mmu\n");
+		pr_err("kinjector: memory: failed to resolve tlb_gather_mmu/tlb_finish_mmu\n");
 		return -ENOENT;
 	}
 #endif
 	return 0;
 }
 
-void akane_memory_exit(void)
+void kinjector_memory_exit(void)
 {
 	struct am_handle *h, *tmp;
 	unsigned long index;

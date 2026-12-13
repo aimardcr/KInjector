@@ -1,14 +1,14 @@
-#ifndef AKANE_CTRL_RUNTIME_H
-#define AKANE_CTRL_RUNTIME_H
+#ifndef KINJECTOR_CTRL_RUNTIME_H
+#define KINJECTOR_CTRL_RUNTIME_H
 
 #include <stdint.h>
-#include "akane_backend.h"
+#include "kinjector_backend.h"
 
-#define RUNTIME_LIB_PATH  "/data/local/tmp/libakane-runtime.so"
-#define AKANE_RT_NAME_LEN 256
+#define RUNTIME_LIB_PATH  "/data/local/tmp/libkinjector-runtime.so"
+#define KINJECTOR_RT_NAME_LEN 256
 
-/* Mirror of struct akane_rt_payload; written into g_akane_rt_payloads. */
-struct akane_rt_payload_entry {
+/* Mirror of struct kinjector_rt_payload; written into g_kinjector_rt_payloads. */
+struct kinjector_rt_payload_entry {
 	uint64_t base;
 	uint64_t size;
 	uint64_t phdr;
@@ -18,7 +18,7 @@ struct akane_rt_payload_entry {
 };
 
 /* Addresses resolved from the runtime library; 0 = symbol not present. */
-struct akane_runtime_info {
+struct kinjector_runtime_info {
 	uint64_t base;
 	uint64_t hook_dl_iterate_phdr;
 	uint64_t hook_dladdr;
@@ -34,8 +34,8 @@ struct akane_runtime_info {
 	uint64_t linker_state_addr;
 };
 
-/* Load libakane-runtime.so into the target and resolve its symbols. */
-int akane_runtime_load(struct akane_backend *backend,
-                       struct akane_runtime_info *out);
+/* Load libkinjector-runtime.so into the target and resolve its symbols. */
+int kinjector_runtime_load(struct kinjector_backend *backend,
+                       struct kinjector_runtime_info *out);
 
-#endif /* AKANE_CTRL_RUNTIME_H */
+#endif /* KINJECTOR_CTRL_RUNTIME_H */

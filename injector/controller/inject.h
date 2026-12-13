@@ -1,9 +1,9 @@
-#ifndef AKANE_CTRL_INJECT_H
-#define AKANE_CTRL_INJECT_H
+#ifndef KINJECTOR_CTRL_INJECT_H
+#define KINJECTOR_CTRL_INJECT_H
 
 #include "args.h"
 
 /* End-to-end injection (module must already be loaded). Returns 0 / 1. */
-int akane_inject(const struct akane_args *args);
+int kinjector_inject(const struct kinjector_args *args);
 
-#endif /* AKANE_CTRL_INJECT_H */
+#endif /* KINJECTOR_CTRL_INJECT_H */

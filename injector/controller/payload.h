@@ -1,13 +1,13 @@
-#ifndef AKANE_CTRL_PAYLOAD_H
-#define AKANE_CTRL_PAYLOAD_H
+#ifndef KINJECTOR_CTRL_PAYLOAD_H
+#define KINJECTOR_CTRL_PAYLOAD_H
 
 #include <stdint.h>
-#include "akane_backend.h"
+#include "kinjector_backend.h"
 
 /* What the controller needs from the payload after mapping. Any field may be
  * 0 (symbol/section absent); the GOT patcher and metadata wiper skip zeros.
  * The strip_* ranges are wiped post-init under --hide-from-memory. */
-struct akane_payload_info {
+struct kinjector_payload_info {
 	uint64_t base;
 	uint64_t map_size;
 
@@ -33,7 +33,7 @@ struct akane_payload_info {
 
 /* Load the user .so into the target and resolve its GOT slots, init_array,
  * and pthread_create. Returns 0 on success, -1 on failure. */
-int akane_payload_load(struct akane_backend *backend, const char *so_path,
-                       struct akane_payload_info *out);
+int kinjector_payload_load(struct kinjector_backend *backend, const char *so_path,
+                       struct kinjector_payload_info *out);
 
-#endif /* AKANE_CTRL_PAYLOAD_H */
+#endif /* KINJECTOR_CTRL_PAYLOAD_H */

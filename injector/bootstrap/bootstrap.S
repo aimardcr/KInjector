@@ -20,16 +20,16 @@
  *   off 424     -> linker_register_addr (0 = skip)
  *   off 512     -> done flag (bootstrap writes 1; controller polls + detaches)
  *
- * Boot blob layout (one RX page): bootstrap code, then akane_init_runner.
+ * Boot blob layout (one RX page): bootstrap code, then kinjector_init_runner.
  */
 
-.section .text.akane_bootstrap, "ax"
+.section .text.kinjector_bootstrap, "ax"
 .balign 16
-.global akane_bootstrap_start
-.global akane_bootstrap_end
-.global akane_init_runner
+.global kinjector_bootstrap_start
+.global kinjector_bootstrap_end
+.global kinjector_init_runner
 
-akane_bootstrap_start:
+kinjector_bootstrap_start:
 	// x0 = saved_state ptr
 	stp	x29, x30, [sp, #-48]!
 	stp	x19, x20, [sp, #16]
@@ -39,13 +39,13 @@ akane_bootstrap_start:
 	mov	x19, x0                         // saved_state ptr
 
 	// Spawn worker thread for init_array iteration:
-	//   pthread_create(&tid, NULL, akane_init_runner, &saved_state[384])
+	//   pthread_create(&tid, NULL, kinjector_init_runner, &saved_state[384])
 	ldr	x9, [x19, #400]                 // pthread_create target VA
 	cbz	x9, 2f                          // skip if not provided
 
 	add	x0, x19, #408                   // &tid storage
 	mov	x1, #0                          // attr = NULL
-	adr	x2, akane_init_runner           // start_routine (PIC)
+	adr	x2, kinjector_init_runner           // start_routine (PIC)
 	add	x3, x19, #384                   // arg = &{init_addr, count}
 	blr	x9
 2:
@@ -80,7 +80,7 @@ akane_bootstrap_start:
 //        +24  tid storage (unused here)
 //        +40  linker_register_addr (8B, 0 = skip)
 .balign 16
-akane_init_runner:
+kinjector_init_runner:
 	stp	x29, x30, [sp, #-48]!
 	stp	x19, x20, [sp, #16]
 	stp	x21, x22, [sp, #32]
@@ -120,6 +120,6 @@ akane_init_runner:
 	ldp	x29, x30, [sp], #48
 	ret
 
-akane_bootstrap_end:
+kinjector_bootstrap_end:
 
 .section .note.GNU-stack, "", %progbits

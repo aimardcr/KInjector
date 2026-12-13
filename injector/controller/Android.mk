@@ -5,9 +5,9 @@ BOOTSTRAP_DIR := $(LOCAL_PATH)/../bootstrap
 LOADER_DIR    := $(LOCAL_PATH)/../loader
 KM_DIR        := $(LOCAL_PATH)/../../module
 
-# scripts/build-injector.sh scans out/module/*/akane.ko and writes a
+# scripts/build-injector.sh scans out/module/*/kinjector.ko and writes a
 # sources.mk + per-kernel .S files into $(BLOBS_DIR). The .mk sets
-# AKANE_BLOB_SRCS, which we splice into LOCAL_SRC_FILES below. The hyphen
+# KINJECTOR_BLOB_SRCS, which we splice into LOCAL_SRC_FILES below. The hyphen
 # on -include makes the build degrade gracefully when no blobs exist yet
 # (the injector still links but module_load.c will fail at runtime with
 # "no kernel-module blobs").
@@ -17,7 +17,7 @@ endif
 -include $(BLOBS_DIR)/sources.mk
 
 include $(CLEAR_VARS)
-LOCAL_MODULE     := akane-injector
+LOCAL_MODULE     := kinjector-injector
 LOCAL_SRC_FILES  := \
 	main.c                                    \
 	args.c                                    \
@@ -25,7 +25,7 @@ LOCAL_SRC_FILES  := \
 	payload.c                                 \
 	inject.c                                  \
 	module_load.c                             \
-	$(AKANE_BLOB_SRCS)                        \
+	$(KINJECTOR_BLOB_SRCS)                        \
 	../bootstrap/bootstrap.S                  \
 	../loader/src/csoloader.c                 \
 	../loader/src/linker.c                    \
@@ -34,7 +34,7 @@ LOCAL_SRC_FILES  := \
 	../loader/src/sleb128.c                   \
 	../loader/src/backtrace-support.c         \
 	../loader/src/local_backend.c             \
-	../loader/src/akane_backend.c
+	../loader/src/kinjector_backend.c
 LOCAL_C_INCLUDES := \
 	$(LOCAL_PATH)                             \
 	$(KM_DIR)                                 \

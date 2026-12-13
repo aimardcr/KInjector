@@ -13,7 +13,7 @@
 #include <sys/syscall.h>
 #include <sys/utsname.h>
 
-#define DEV_AKANE "/dev/akane"
+#define DEV_KINJECTOR "/dev/kinjector"
 
 static int sys_memfd_create(const char *name, unsigned int flags)
 {
@@ -49,11 +49,11 @@ static int parse_kernel_release(const char *rel,
 
 /* Best-matching blob: exact (android, major.minor), else same major.minor any
  * android, else NULL. */
-static const struct akane_ko_blob *select_blob(int android, int kmaj, int kmin)
+static const struct kinjector_ko_blob *select_blob(int android, int kmaj, int kmin)
 {
-	const struct akane_ko_blob *fallback = NULL;
-	for (unsigned i = 0; i < akane_ko_blob_count; i++) {
-		const struct akane_ko_blob *b = &akane_ko_blobs[i];
+	const struct kinjector_ko_blob *fallback = NULL;
+	for (unsigned i = 0; i < kinjector_ko_blob_count; i++) {
+		const struct kinjector_ko_blob *b = &kinjector_ko_blobs[i];
 		if (b->kernel_major != kmaj || b->kernel_minor != kmin)
 			continue;
 		if (b->android == android)
@@ -66,20 +66,20 @@ static const struct akane_ko_blob *select_blob(int android, int kmaj, int kmin)
 
 static void log_supported_blobs(void)
 {
-	if (akane_ko_blob_count == 0) {
+	if (kinjector_ko_blob_count == 0) {
 		ERR("this injector was built with no kernel-module blobs");
-		ERR("did 'make module' produce any out/module/*/akane.ko?");
+		ERR("did 'make module' produce any out/module/*/kinjector.ko?");
 		return;
 	}
 	ERR("supported kernel variants in this injector:");
-	for (unsigned i = 0; i < akane_ko_blob_count; i++) {
-		ERR("  - %s", akane_ko_blobs[i].label);
+	for (unsigned i = 0; i < kinjector_ko_blob_count; i++) {
+		ERR("  - %s", kinjector_ko_blobs[i].label);
 	}
 }
 
-int akane_module_ensure_loaded(void)
+int kinjector_module_ensure_loaded(void)
 {
-	if (access(DEV_AKANE, F_OK) == 0)
+	if (access(DEV_KINJECTOR, F_OK) == 0)
 		return 0;
 
 	struct utsname uts;
@@ -95,9 +95,9 @@ int akane_module_ensure_loaded(void)
 		return -1;
 	}
 
-	const struct akane_ko_blob *b = select_blob(android, kmaj, kmin);
+	const struct kinjector_ko_blob *b = select_blob(android, kmaj, kmin);
 	if (!b) {
-		ERR("no embedded akane.ko matches device kernel %d.%d (android%d)",
+		ERR("no embedded kinjector.ko matches device kernel %d.%d (android%d)",
 		    kmaj, kmin, android);
 		log_supported_blobs();
 		return -1;
@@ -115,7 +115,7 @@ int akane_module_ensure_loaded(void)
 	}
 
 	/* memfd: a kernel-backed fd with no filesystem artifact for finit_module. */
-	int fd = sys_memfd_create("akane.ko", 0);
+	int fd = sys_memfd_create("kinjector.ko", 0);
 	if (fd < 0) {
 		ERR("memfd_create: %s", strerror(errno));
 		return -1;
@@ -136,9 +136,9 @@ int akane_module_ensure_loaded(void)
 
 	if (sys_finit_module(fd, "", 0) < 0) {
 		if (errno == EEXIST) {
-			/* Loaded concurrently; success if /dev/akane now exists. */
+			/* Loaded concurrently; success if /dev/kinjector now exists. */
 			close(fd);
-			return access(DEV_AKANE, F_OK) == 0 ? 0 : -1;
+			return access(DEV_KINJECTOR, F_OK) == 0 ? 0 : -1;
 		}
 		ERR("finit_module '%s': %s", b->label, strerror(errno));
 		if (errno == ENOEXEC)
@@ -150,15 +150,15 @@ int akane_module_ensure_loaded(void)
 	}
 	close(fd);
 
-	/* devtmpfs may need a tick to publish /dev/akane after init (1s timeout). */
+	/* devtmpfs may need a tick to publish /dev/kinjector after init (1s timeout). */
 	for (int i = 0; i < 50; i++) {
-		if (access(DEV_AKANE, F_OK) == 0) {
-			DETAIL("loaded akane.ko (%zu bytes from '%s')",
+		if (access(DEV_KINJECTOR, F_OK) == 0) {
+			DETAIL("loaded kinjector.ko (%zu bytes from '%s')",
 			       blob_size, b->label);
 			return 0;
 		}
 		usleep(20000);
 	}
-	ERR("module loaded but " DEV_AKANE " never appeared");
+	ERR("module loaded but " DEV_KINJECTOR " never appeared");
 	return -1;
 }

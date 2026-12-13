@@ -1,5 +1,5 @@
 /*
- * akane hide: make things invisible to non-root callers. A registry of
+ * kinjector hide: make things invisible to non-root callers. A registry of
  * targets (paths, module names, ports) drives kretprobes that filter files,
  * /proc/modules + getdents64, /proc/net/{tcp,udp}{,6}, and memory
  * introspection (/proc/<pid>/{mem,smaps,pagemap} + process_vm_* + mincore).
@@ -27,17 +27,17 @@
 #include <linux/uio.h>
 #include <linux/pid.h>
 
-#include "akane.h"
+#include "kinjector.h"
 
 /*
  * Registry: one list per kind. Path matches are exact OR directory-prefix
- * ("/sys/module/akane" also hides "/sys/module/akane/sections").
+ * ("/sys/module/kinjector" also hides "/sys/module/kinjector/sections").
  */
 struct hide_entry {
 	struct list_head link;
 	u32		 kind;
 	u16		 port;		/* TCP_PORT / UDP_PORT */
-	char		 name[AKANE_HIDE_NAME_MAX];
+	char		 name[KINJECTOR_HIDE_NAME_MAX];
 };
 
 static LIST_HEAD(path_list);
@@ -49,18 +49,18 @@ static DEFINE_SPINLOCK(reg_lock);
 static struct list_head *list_for_kind(u32 kind)
 {
 	switch (kind) {
-	case AKANE_HIDE_KIND_PATH:	return &path_list;
-	case AKANE_HIDE_KIND_MODULE:	return &module_list;
-	case AKANE_HIDE_KIND_TCP_PORT:	return &tcp_list;
-	case AKANE_HIDE_KIND_UDP_PORT:	return &udp_list;
+	case KINJECTOR_HIDE_KIND_PATH:	return &path_list;
+	case KINJECTOR_HIDE_KIND_MODULE:	return &module_list;
+	case KINJECTOR_HIDE_KIND_TCP_PORT:	return &tcp_list;
+	case KINJECTOR_HIDE_KIND_UDP_PORT:	return &udp_list;
 	}
 	return NULL;
 }
 
 static bool kind_is_port(u32 kind)
 {
-	return kind == AKANE_HIDE_KIND_TCP_PORT ||
-	       kind == AKANE_HIDE_KIND_UDP_PORT;
+	return kind == KINJECTOR_HIDE_KIND_TCP_PORT ||
+	       kind == KINJECTOR_HIDE_KIND_UDP_PORT;
 }
 
 static int hide_add(u32 kind, const char *name, u32 port)
@@ -192,7 +192,7 @@ static bool hide_match_udp_port(u16 port)
 
 static long hide_ioctl(unsigned long arg, bool add)
 {
-	struct akane_hide_target req;
+	struct kinjector_hide_target req;
 
 	if (copy_from_user(&req, (void __user *)arg, sizeof(req)))
 		return -EFAULT;
@@ -204,12 +204,12 @@ static long hide_ioctl(unsigned long arg, bool add)
 	return hide_remove(req.kind, (const char *)req.name, req.port);
 }
 
-long akane_hide_add_handle(unsigned long arg)
+long kinjector_hide_add_handle(unsigned long arg)
 {
 	return hide_ioctl(arg, true);
 }
 
-long akane_hide_remove_handle(unsigned long arg)
+long kinjector_hide_remove_handle(unsigned long arg)
 {
 	return hide_ioctl(arg, false);
 }
@@ -220,9 +220,9 @@ static int hide_registry_init(void)
 		u32 kind;
 		const char *name;
 	} defaults[] = {
-		{ AKANE_HIDE_KIND_PATH,	  "/dev/akane"	     },
-		{ AKANE_HIDE_KIND_PATH,	  "/sys/module/akane" },
-		{ AKANE_HIDE_KIND_MODULE, "akane"	     },
+		{ KINJECTOR_HIDE_KIND_PATH,	  "/dev/kinjector"	     },
+		{ KINJECTOR_HIDE_KIND_PATH,	  "/sys/module/kinjector" },
+		{ KINJECTOR_HIDE_KIND_MODULE, "kinjector"	     },
 	};
 	size_t i;
 
@@ -270,7 +270,7 @@ static int do_filp_open_pre(struct kretprobe_instance *ri, struct pt_regs *regs)
 	struct filename *pathname = (struct filename *)regs->regs[1];
 
 	d->intercept = false;
-	if (!pathname || akane_is_root())
+	if (!pathname || kinjector_is_root())
 		return 0;
 	if (!hide_match_path(pathname->name))
 		return 0;
@@ -311,7 +311,7 @@ static int hide_path_pre(struct kretprobe_instance *ri, struct pt_regs *regs)
 	char path[HIDE_PATH_PEEK];
 
 	d->intercept = false;
-	if (!user_regs || akane_is_root())
+	if (!user_regs || kinjector_is_root())
 		return 0;
 
 	fname = (const char __user *)user_regs->regs[1];
@@ -360,7 +360,7 @@ static int hide_files_init(void)
 	filp_open_kp.kp.symbol_name = "do_filp_open";
 	ret = register_kretprobe(&filp_open_kp);
 	if (ret) {
-		pr_err("akane: hide_files: do_filp_open: %d\n", ret);
+		pr_err("kinjector: hide_files: do_filp_open: %d\n", ret);
 		return ret;
 	}
 	open_attached = true;
@@ -381,7 +381,7 @@ static int hide_files_init(void)
 	if (register_kretprobe(&readlinkat_kp) == 0)
 		readlinkat_attached = true;
 
-	pr_info("akane: hide_files: open=%d stat=%d statx=%d access=%d readlink=%d\n",
+	pr_info("kinjector: hide_files: open=%d stat=%d statx=%d access=%d readlink=%d\n",
 		open_attached, newfstatat_attached, statx_attached,
 		faccessat_attached, readlinkat_attached);
 	return 0;
@@ -418,7 +418,7 @@ static int m_show_pre(struct kretprobe_instance *ri, struct pt_regs *regs)
 	struct seq_file *m = (struct seq_file *)regs->regs[0];
 
 	d->track = false;
-	if (!m || akane_is_root())
+	if (!m || kinjector_is_root())
 		return 0;
 
 	d->m		= m;
@@ -432,7 +432,7 @@ static int m_show_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 	struct hide_mshow_data *d = (struct hide_mshow_data *)ri->data;
 	const char *line, *space;
 	size_t line_len, nlen;
-	char name[AKANE_HIDE_NAME_MAX];
+	char name[KINJECTOR_HIDE_NAME_MAX];
 
 	if (!d->track || !d->m || !d->m->buf)
 		return 0;
@@ -478,7 +478,7 @@ static int getdents64_pre(struct kretprobe_instance *ri, struct pt_regs *regs)
 	struct pt_regs *user_regs = (struct pt_regs *)regs->regs[0];
 
 	d->intercept = false;
-	if (!user_regs || akane_is_root())
+	if (!user_regs || kinjector_is_root())
 		return 0;
 
 	d->user_buf  = (void __user *)user_regs->regs[1];
@@ -551,7 +551,7 @@ static int hide_modules_init(void)
 	if (register_kretprobe(&m_show_kp) == 0)
 		mshow_attached = true;
 
-	pr_info("akane: hide_modules: readdir=%d modules=%d\n",
+	pr_info("kinjector: hide_modules: readdir=%d modules=%d\n",
 		dents_attached, mshow_attached);
 	return 0;
 }
@@ -626,7 +626,7 @@ static int net_show_pre(struct kretprobe_instance *ri, struct pt_regs *regs)
 	struct seq_file *m = (struct seq_file *)regs->regs[0];
 
 	d->track = false;
-	if (!m || akane_is_root())
+	if (!m || kinjector_is_root())
 		return 0;
 
 	d->m		= m;
@@ -699,7 +699,7 @@ static int hide_net_init(void)
 	if (register_kretprobe(&udp6_kp) == 0)
 		udp6_attached = true;
 
-	pr_info("akane: hide_net: tcp4=%d tcp6=%d udp4=%d udp6=%d\n",
+	pr_info("kinjector: hide_net: tcp4=%d tcp6=%d udp4=%d udp6=%d\n",
 		tcp4_attached, tcp6_attached, udp4_attached, udp6_attached);
 	return 0;
 }
@@ -717,11 +717,11 @@ static void hide_net_exit(void)
 }
 
 /*
- * Memory: hide HIDE_FROM_MEMORY-flagged akane VMAs from non-root
+ * Memory: hide HIDE_FROM_MEMORY-flagged kinjector VMAs from non-root
  * introspection, both cross-process and from inside the target.
  */
 
-/* True if any page in [start, start+len) lands in a hidden akane allocation. */
+/* True if any page in [start, start+len) lands in a hidden kinjector allocation. */
 static bool range_hits_hidden(struct mm_struct *mm,
 			      unsigned long start, unsigned long len)
 {
@@ -730,7 +730,7 @@ static bool range_hits_hidden(struct mm_struct *mm,
 	if (!mm || !len)
 		return false;
 	for (addr = start & PAGE_MASK; addr < start + len; addr += PAGE_SIZE) {
-		if (akane_mask_addr_hidden_from_memory(mm, addr))
+		if (kinjector_mask_addr_hidden_from_memory(mm, addr))
 			return true;
 	}
 	return false;
@@ -753,7 +753,7 @@ static int access_remote_vm_pre(struct kretprobe_instance *ri,
 	int len = (int)regs->regs[3];
 
 	d->intercept = false;
-	if (akane_is_root() || len <= 0)
+	if (kinjector_is_root() || len <= 0)
 		return 0;
 	if (range_hits_hidden(mm, addr, (unsigned long)len))
 		d->intercept = true;
@@ -800,7 +800,7 @@ static bool pvr_iovs_hidden(pid_t target_pid,
 	if (riovcnt > UIO_MAXIOV)
 		riovcnt = UIO_MAXIOV;
 
-	mm = akane_get_target_mm(target_pid);
+	mm = kinjector_get_target_mm(target_pid);
 	if (!mm)
 		return false;
 
@@ -826,7 +826,7 @@ static int pvr_pre(struct kretprobe_instance *ri, struct pt_regs *regs)
 	unsigned long riovcnt;
 
 	d->intercept = false;
-	if (!user_regs || akane_is_root())
+	if (!user_regs || kinjector_is_root())
 		return 0;
 
 	pid	= (pid_t)user_regs->regs[0];
@@ -875,9 +875,9 @@ static int show_smap_pre(struct kretprobe_instance *ri, struct pt_regs *regs)
 	struct vm_area_struct *vma = (struct vm_area_struct *)regs->regs[1];
 
 	d->track = false;
-	if (!m || !vma || akane_is_root())
+	if (!m || !vma || kinjector_is_root())
 		return 0;
-	if (!akane_mask_vma_hidden_from_memory(vma))
+	if (!kinjector_mask_vma_hidden_from_memory(vma))
 		return 0;
 
 	d->m		= m;
@@ -924,7 +924,7 @@ static int pagemap_read_pre(struct kretprobe_instance *ri, struct pt_regs *regs)
 	struct mm_struct *mm;
 
 	d->intercept = false;
-	if (!file || !uppos || !count || akane_is_root())
+	if (!file || !uppos || !count || kinjector_is_root())
 		return 0;
 
 	if (copy_from_user(&pos, uppos, sizeof(pos)))
@@ -974,7 +974,7 @@ static int mincore_pre(struct kretprobe_instance *ri, struct pt_regs *regs)
 	unsigned long start, len;
 
 	d->intercept = false;
-	if (!user_regs || akane_is_root())
+	if (!user_regs || kinjector_is_root())
 		return 0;
 
 	start = user_regs->regs[0];
@@ -1035,7 +1035,7 @@ static int hide_memory_init(void)
 	if (register_kretprobe(&mincore_kp) == 0)
 		mincore_attached = true;
 
-	pr_info("akane: hide_memory: remote_vm=%d readv=%d writev=%d smap=%d pagemap=%d mincore=%d\n",
+	pr_info("kinjector: hide_memory: remote_vm=%d readv=%d writev=%d smap=%d pagemap=%d mincore=%d\n",
 		access_attached, readv_attached, writev_attached,
 		smap_attached, pagemap_attached, mincore_attached);
 	return 0;
@@ -1058,12 +1058,12 @@ static void hide_memory_exit(void)
 }
 
 /* Registry comes up first (it seeds the defaults the hooks consult). */
-int akane_hide_init(void)
+int kinjector_hide_init(void)
 {
 	int ret = hide_registry_init();
 
 	if (ret) {
-		pr_err("akane: hide: registry init failed: %d\n", ret);
+		pr_err("kinjector: hide: registry init failed: %d\n", ret);
 		return ret;
 	}
 
@@ -1074,7 +1074,7 @@ int akane_hide_init(void)
 	return 0;
 }
 
-void akane_hide_exit(void)
+void kinjector_hide_exit(void)
 {
 	hide_memory_exit();
 	hide_net_exit();

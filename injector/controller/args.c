@@ -8,10 +8,10 @@
 #include <unistd.h>
 #include <getopt.h>
 
-void akane_args_usage(void)
+void kinjector_args_usage(void)
 {
 	fprintf(stderr,
-		"usage: akane-injector --pid PID --so PATH [options]\n"
+		"usage: kinjector-injector --pid PID --so PATH [options]\n"
 		"\n"
 		"  -p, --pid PID                target process id (required)\n"
 		"  -s, --so PATH                path to the .so on the device (required)\n"
@@ -34,7 +34,7 @@ void akane_args_usage(void)
 		"                               Default off (stealthy: invisible to dl_*).\n");
 }
 
-int akane_args_parse(int argc, char **argv, struct akane_args *out)
+int kinjector_args_parse(int argc, char **argv, struct kinjector_args *out)
 {
 	enum {
 		OPT_HIDE_FROM_MEMORY = 0x100,
@@ -61,19 +61,19 @@ int akane_args_parse(int argc, char **argv, struct akane_args *out)
 		case 'p': out->target_pid = (pid_t)atoi(optarg); break;
 		case 's': out->so_path    = optarg; break;
 		case 'v': out->verbose++; break;
-		case 'h': akane_args_usage(); return 1;
+		case 'h': kinjector_args_usage(); return 1;
 		case OPT_HIDE_FROM_MEMORY:   out->hide_from_memory   = 1; break;
 		case OPT_HIDE_FROM_MAPS:
-			fprintf(stderr, "akane-injector: --hide-from-maps is deprecated; use --hide-from-memory\n");
+			fprintf(stderr, "kinjector-injector: --hide-from-maps is deprecated; use --hide-from-memory\n");
 			out->hide_from_memory = 1;
 			break;
 		case OPT_REGISTER_TO_SOLIST: out->register_to_solist = 1; break;
-		default:  akane_args_usage(); return 2;
+		default:  kinjector_args_usage(); return 2;
 		}
 	}
 	if (!out->target_pid || !out->so_path) {
 		ERR("--pid and --so are required");
-		akane_args_usage();
+		kinjector_args_usage();
 		return 2;
 	}
 	if (out->target_pid == getpid()) {
