@@ -1,4 +1,4 @@
-/* akane: kernel-side support for the shared-library injector. */
+/* KInjector: kernel-side support for the shared-library injector. */
 #ifndef _AKANE_H
 #define _AKANE_H
 
@@ -16,7 +16,7 @@ struct mm_struct *akane_get_target_mm(pid_t pid);
 
 bool akane_is_root(void);
 
-/* akane_memory.c */
+/* kinjector_memory.c */
 int akane_memory_init(void);
 void akane_memory_exit(void);
 
@@ -27,7 +27,7 @@ long akane_memory_read_handle(unsigned long arg);
 long akane_memory_write_handle(unsigned long arg);
 long akane_memory_protect_handle(unsigned long arg);
 
-/* Accessors for akane_maps.c; struct am_handle stays opaque here. */
+/* Accessors for kinjector_maps.c; struct am_handle stays opaque here. */
 struct am_handle;
 struct am_handle *akane_memory_find_handle(struct mm_struct *mm,
 					   unsigned long addr);
@@ -35,7 +35,7 @@ int akane_memory_handle_set_name(struct am_handle *h,
 				 const char __user *user_name, u32 len);
 void *akane_memory_handle_spec(struct am_handle *h);
 
-/* akane_maps.c */
+/* kinjector_maps.c */
 int akane_maps_init(void);
 void akane_maps_exit(void);
 
@@ -58,7 +58,7 @@ void akane_hide_exit(void);
 long akane_hide_add_handle(unsigned long arg);
 long akane_hide_remove_handle(unsigned long arg);
 
-/* akane_task_work.c */
+/* kinjector_task_work.c */
 int akane_task_work_init(void);
 void akane_task_work_exit(void);
 long akane_task_work_handle(unsigned long arg);

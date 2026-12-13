@@ -1,5 +1,5 @@
 /*
- * akane maps: fake the permission column in /proc/<pid>/maps for two sets of
+ * KInjector maps: fake the permission column in /proc/<pid>/maps for two sets of
  * VMAs without touching page-table protection, so the target keeps running.
  * A kretprobe on show_map_vma clears vm_flags in the pre-handler and restores
  * them in the return-handler. Targets: VMAs flagged HIDE_FROM_MEMORY in the

@@ -1,5 +1,5 @@
 /*
- * akane memory: alloc/free/detach + read/write/protect in a target mm.
+ * KInjector memory: alloc/free/detach + read/write/protect in a target mm.
  *
  * Each ALLOC owns a page array and vm_special_mapping, tracked live in the
  * am_handles xarray or, after DETACH, on the am_detached list (mapping
@@ -157,8 +157,9 @@ call_mprotect_fixup(struct mm_struct *mm, struct vm_area_struct *vma,
 /*
  * Newer kernels set special_mapping_vmops.may_split = special_mapping_split,
  * which returns -EINVAL and blocks sub-range PROTECT (mprotect_fixup must split
- * the VMA). akane owns the mapping and its page array is pgoff-indexed, so the
- * split is safe: give akane's VMAs a private vm_ops copy with may_split cleared.
+ * the VMA). KInjector owns the mapping and its page array is pgoff-indexed,
+ * so the split is safe: give its VMAs a private vm_ops copy with may_split
+ * cleared.
  * All other hooks are preserved; only mremap-time special-mapping identity is
  * lost, which a hidden payload never relies on. Before ~5.11 the hook (.split)
  * had no veto, so splitting already works there and this is a no-op.
@@ -616,7 +617,7 @@ long akane_memory_protect_handle(unsigned long arg)
 			  (unsigned long)req.len);
 }
 
-/* Accessors used by akane_maps.c. */
+/* Accessors used by kinjector_maps.c. */
 
 struct am_handle *akane_memory_find_handle(struct mm_struct *target_mm,
 					   unsigned long addr)

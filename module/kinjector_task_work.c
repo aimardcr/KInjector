@@ -1,5 +1,5 @@
 /*
- * akane task_work: redirect a target thread to an arbitrary PC. Queues a
+ * KInjector task_work: redirect a target thread to an arbitrary PC. Queues a
  * task_work callback that, on the thread's next return-to-userspace,
  * optionally snapshots pt_regs to the target's mm, then sets x0 = arg0 and
  * pc = pc. No userspace artifacts, no signal.
