@@ -33,11 +33,13 @@ unsigned long kinjector_prot_to_vm(unsigned int prot)
 	unsigned long vm = 0;
 
 	if (prot & KINJECTOR_PROT_READ)
-		vm |= VM_READ | VM_MAYREAD;
+		vm |= VM_READ;
 	if (prot & KINJECTOR_PROT_WRITE)
-		vm |= VM_WRITE | VM_MAYWRITE;
+		vm |= VM_WRITE;
 	if (prot & KINJECTOR_PROT_EXEC)
-		vm |= VM_EXEC | VM_MAYEXEC;
+		vm |= VM_EXEC;
+
+	vm |= VM_MAYREAD | VM_MAYWRITE | VM_MAYEXEC;
 
 	return vm;
 }
